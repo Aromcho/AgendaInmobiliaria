@@ -9,22 +9,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf7ef,#0b1a24);--ink:light-dark(#10222e,#eef3f5);--mar:#0e4a66;--mar2:light-dark(#dcebf1,#13303f);--arena:light-dark(#f1e4c8,#2a2a22);--coral:#ef5b3f;--line:light-dark(#e4dccb,#24404f);--card:light-dark(#fff,#102633);--soft:light-dark(#5b6b74,#a9bac2);--okb:light-dark(#d8f0e3,#163d2a);--okt:light-dark(#11643a,#8fe0b3);--badb:light-dark(#fde0d9,#4a1d14);--badt:light-dark(#a3301a,#ffb3a3)}
+:root{color-scheme:light dark;--g:max(16px,calc(50% - 400px));--bg:light-dark(#fbf7ef,#0b1a24);--ink:light-dark(#10222e,#eef3f5);--mar:#0e4a66;--mar2:light-dark(#dcebf1,#13303f);--arena:light-dark(#f1e4c8,#2a2a22);--coral:#ef5b3f;--line:light-dark(#e4dccb,#24404f);--card:light-dark(#fff,#102633);--soft:light-dark(#5b6b74,#a9bac2);--okb:light-dark(#d8f0e3,#163d2a);--okt:light-dark(#11643a,#8fe0b3);--badb:light-dark(#fde0d9,#4a1d14);--badt:light-dark(#a3301a,#ffb3a3)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
-header{background:var(--mar);color:#fff;padding:28px max(5vw,16px) 0;overflow:hidden}
-.hw{max-width:900px;margin:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:end}
-h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+header{background:var(--mar);color:#fff;padding:28px var(--g) 0;overflow:hidden}
+.hw{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:end}
+h1{font-size:clamp(32px,7vw,44px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
 header p{margin:0 0 20px;opacity:.88;max-width:40ch}
 .tot{display:flex;align-items:center;gap:10px;margin-bottom:26px;font-weight:600;font-size:15px}
 .tot .bar{flex:1;height:10px;background:#ffffff30;border-radius:9px;overflow:hidden;max-width:200px}
 .tot i{display:block;height:100%;background:var(--coral);width:0;transition:width .4s}
 header svg{width:100%;height:auto;display:block}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);scroll-snap-type:x mandatory;scrollbar-width:none}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px var(--g);scroll-snap-type:x mandatory;scrollbar-width:none}
 nav button{flex:none;scroll-snap-align:start;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Outfit,sans-serif;cursor:pointer}
 nav button[aria-selected=true]{background:var(--mar);border-color:var(--mar);color:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--coral);outline-offset:2px}
-main{max-width:760px;margin:auto;padding:24px max(5vw,16px) 60px}
+main{padding:24px var(--g) 60px}
 h2{font-size:30px;line-height:1.1;margin:6px 0 6px}
 .intro{color:var(--soft);margin:0 0 18px}
 .prog{font-size:14px;color:var(--soft);margin-bottom:18px}
@@ -71,14 +71,35 @@ pre.out{white-space:pre-wrap;background:var(--card);border:1px solid var(--line)
 .tel{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}
 .blk h3+.tel{border-top:0}
 .tel a{color:var(--coral);font-weight:600;white-space:nowrap;padding:10px 4px}
-.q{padding:14px 16px;border-top:1px solid var(--line)}
-.blk h3+.q{border-top:0}
-.q p{margin:0 0 10px;font-weight:600}
-.op{display:block;width:100%;text-align:left;margin-top:6px;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px/1.35 Outfit,sans-serif;cursor:pointer}
-.op.r{background:var(--okb);color:var(--okt);border-color:transparent;font-weight:600}
-.op.w{background:var(--badb);color:var(--badt);border-color:transparent}
-.ex{margin:10px 0 0;color:var(--soft);font-size:15px}
-.score{font-size:clamp(40px,10vw,56px);font-weight:800;line-height:1}
+.nw{white-space:nowrap}
+.qz{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,28px);margin-bottom:14px}
+.qz h2{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.chips span{background:var(--mar2);border-radius:20px;padding:6px 14px;font-weight:600;font-size:15px;white-space:nowrap}
+.nl{display:block;max-width:340px;margin-bottom:16px;font-size:14px;color:var(--soft)}
+.seg{display:flex;gap:5px;margin-bottom:10px}
+.seg i{flex:1;height:8px;border-radius:8px;background:var(--line)}
+.seg i.c{background:var(--soft)}.seg i.r{background:#2fa56b}.seg i.w{background:var(--coral)}
+.qn{font-size:14px;color:var(--soft);margin:0 0 12px}
+.qt{font-size:clamp(20px,4.5vw,24px);line-height:1.25;font-weight:600;margin:0 0 16px;text-wrap:balance}
+.op{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:8px;min-height:52px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px/1.35 Outfit,sans-serif;cursor:pointer}
+.op b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-content:center;background:var(--mar2);font-size:14px}
+.op:disabled{cursor:default;opacity:.6}
+.op.r,.op.w{opacity:1;border-color:transparent;font-weight:600}
+.op.r{background:var(--okb);color:var(--okt)}.op.w{background:var(--badb);color:var(--badt)}
+.op.r b{background:#2fa56b;color:#fff}.op.w b{background:var(--coral);color:#fff}
+.fb{margin:16px 0;padding:12px 14px;border-radius:14px;background:var(--arena)}
+.fb b{display:block}
+.res{text-align:center;position:relative;overflow:hidden}
+.res .acts{justify-content:center}
+.ring{display:block;width:150px;height:150px;margin:8px auto 10px}
+.ring circle{fill:none;stroke-width:12;stroke:var(--line)}
+.ring .v{stroke:#2fa56b;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s ease-out}
+.ring.lo .v{stroke:var(--coral)}
+.ring text{font:800 42px Outfit,sans-serif;fill:var(--ink);text-anchor:middle}
+.wa{display:inline-flex;align-items:center;text-decoration:none;background:#128c4a;border-color:#128c4a}
+.cf{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;pointer-events:none;animation:cf 1.9s ease-in forwards}
+@keyframes cf{to{transform:translateY(560px) rotate(540deg);opacity:0}}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
 @media(max-width:600px){.hw{grid-template-columns:1fr}header svg{max-width:300px;margin:auto}.row{grid-template-columns:minmax(0,1fr) 54px 54px 64px;gap:6px;padding-left:12px}.addf{grid-template-columns:1fr}.tel{grid-template-columns:90px minmax(0,1fr) auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -88,7 +109,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
 <header>
  <div class="hw">
   <div>
-   <h1>Check-in, check-out e inventario</h1>
+   <h1><span class="nw">Check-in,</span> <span class="nw">check-out</span> e inventario</h1>
    <p>La guía de bolsillo del equipo de alquileres. Tildá cada punto mientras recorrés la casa.</p>
    <div class="tot"><div class="bar"><i id="tb"></i></div><span id="tt">0%</span></div>
   </div>
@@ -155,7 +176,7 @@ const QZ=[
  ["¿Qué fotos van sí o sí?",["Solo las de los daños","Ninguna, alcanza con el acta","Cada ambiente completo al entrar y al salir"],2,"Foto antes, foto después, mismo ángulo y con fecha."]
 ];
 const K="sf-alq-v2";let st={};try{st=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
-for(const f of["c","inv","meta","tel","quiz"])st[f]=st[f]||{};st.extra=st.extra||[];
+for(const f of["c","inv","meta","tel","qz"])st[f]=st[f]||{};st.extra=st.extra||[];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
@@ -197,16 +218,23 @@ function resumen(){const m=st.meta,it=invItems();const fl=it.filter(x=>badge(x.k
 function cases(s){return`<h2>${s.t}</h2><p class="intro">${s.d}</p><section class="blk"><h3>Situaciones frecuentes</h3>${s.cases.map(c=>`<div class="it"><b>${c[0]}</b><span>${c[1]}</span></div>`).join("")}</section>
  <section class="blk"><h3>Teléfonos de guardia</h3>${TELS.map(n=>{const v=st.tel[n]||"";return`<div class="tel"><span>${n}</span><input class="fld" type="tel" inputmode="tel" data-tel="${n}" value="${esc(v)}" placeholder="Cargar número" aria-label="Teléfono ${n}"><a id="t-${n}" href="tel:${esc(v.replace(/[^\d+]/g,""))}"${v?"":" hidden"}>Llamar</a></div>`}).join("")}</section>
  <div class="tip"><b>Cargalos una vez</b>Quedan guardados en tu celular para la próxima.</div>`}
-function quiz(){const n=QZ.filter((q,i)=>st.quiz[i]!==undefined).length,ok=QZ.filter((q,i)=>st.quiz[i]===q[2]).length;
- let h=`<h2>Examen de capacitación</h2><p class="intro">Ocho preguntas sobre lo que vimos. Elegí una respuesta en cada una y mirá la explicación.</p>`;
- h+=`<div class="sum"><span class="score">${ok}/${QZ.length}</span><br>${n<QZ.length?`Respondiste ${n} de ${QZ.length}.`:ok===QZ.length?"Perfecto. Estás listo para hacer check-ins solo.":ok>=6?"Muy bien. Repasá las que fallaste.":"Repasá la guía y volvé a intentarlo."}</div>`;
- h+=`<section class="blk"><h3>Preguntas</h3>${QZ.map((q,i)=>{const a=st.quiz[i];return`<div class="q"><p>${q[0]}</p>${q[1].map((o,j)=>{const cl=a===undefined?"":j===q[2]?" r":j===a?" w":"";return`<button class="op${cl}" data-act="ans" data-q="${i}" data-o="${j}"${a!==undefined?" disabled":""}>${o}</button>`}).join("")}${a!==undefined?`<p class="ex">${q[3]}</p>`:""}</div>`}).join("")}</section>
- <button class="btn ghost" data-act="rq">Volver a hacer el examen</button>`;
- return h}
+const QN=QZ.length,PASS=6,RC=395.84;
+const qzOk=()=>st.qz.o.filter((q,i)=>st.qz.a[i]===QZ[q][2]).length;
+function quiz(){const z=st.qz;
+ if(!z.o)return`<section class="qz"><h2>Examen de capacitación</h2><p class="intro">Una pregunta por vez, con la explicación en el momento. Al final le mandás tu resultado a la oficina.</p><div class="chips"><span>${QN} preguntas</span><span>2 minutos</span><span>Aprobás con ${PASS}</span></div><label class="nl">Tu nombre<input class="fld" id="qname" value="${esc(z.n)}" placeholder="Nombre y apellido" autocomplete="name"></label><button class="btn" data-act="qstart">Empezar examen</button></section>`;
+ const seg=`<div class="seg">${z.o.map((q,i)=>`<i class="${z.a[i]===undefined?i===z.i?"c":"":z.a[i]===QZ[q][2]?"r":"w"}"></i>`).join("")}</div>`;
+ if(z.i>=QN){const ok=qzOk(),pass=ok>=PASS,bad=z.o.filter((q,i)=>z.a[i]!==QZ[q][2]).map(q=>QZ[q]);
+  const txt=["*Examen de alquileres*",`${z.n}: ${ok} de ${QN} (${pass?"aprobado":"a repasar"})`,today()].map(encodeURIComponent).join("%0A");
+  return`<section class="qz res" id="res">${seg}<svg class="ring${pass?"":" lo"}" viewBox="0 0 150 150" role="img" aria-label="${ok} de ${QN}"><circle cx="75" cy="75" r="63"/>${ok?`<circle class="v" id="rv" cx="75" cy="75" r="63" stroke-dasharray="${RC}" stroke-dashoffset="${RC}"/>`:""}<text x="75" y="90">${ok}/${QN}</text></svg><h2>${ok===QN?"Perfecto":pass?"Aprobado":"A repasar"}, ${esc(z.n)}</h2><p class="intro">${ok===QN?"Ni una falla. Estás para hacer check-ins sin ayuda.":pass?"Muy bien. Abajo tenés las que fallaste para repasar.":`Se aprueba con ${PASS}. Repasá la guía y volvé a intentarlo.`}</p><div class="acts"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${txt}">Mandar mi resultado por WhatsApp</a><button class="btn ghost" data-act="qreset">Hacerlo de nuevo</button></div></section>${bad.length?`<section class="blk"><h3>Para repasar<small>${bad.length} ${bad.length===1?"pregunta":"preguntas"}</small></h3>${bad.map(q=>`<div class="it"><b>${q[0]}</b><span>Respuesta: ${q[1][q[2]]}. ${q[3]}</span></div>`).join("")}</section>`:""}`}
+ const q=QZ[z.o[z.i]],a=z.a[z.i],done=a!==undefined;
+ return`<section class="qz">${seg}<p class="qn">Pregunta ${z.i+1} de ${QN}</p><p class="qt">${q[0]}</p>${q[1].map((o,j)=>`<button class="op${done?j===q[2]?" r":j===a?" w":"":""}" data-act="ans" data-o="${j}"${done?" disabled":""}><b>${"ABC"[j]}</b><span>${o}</span></button>`).join("")}${done?`<div class="fb"><b>${a===q[2]?"Correcto":"No era esa"}</b>${q[3]}</div><button class="btn" data-act="qnext">${z.i===QN-1?"Ver mi resultado":"Siguiente pregunta"}</button>`:""}</section>`}
+function qzFx(){const v=$("rv");if(!v)return;const ok=qzOk();requestAnimationFrame(()=>requestAnimationFrame(()=>{v.style.strokeDashoffset=RC*(1-ok/QN)}));
+ if(ok<PASS||st.qz.fx||matchMedia("(prefers-reduced-motion:reduce)").matches)return;st.qz.fx=1;save();
+ const col=["#ef5b3f","#ffd166","#2fa56b","#9fd0e3"];for(let i=0;i<40;i++){const p=document.createElement("i");p.className="cf";p.style.cssText=`left:${Math.random()*100}%;background:${col[i%4]};animation-delay:${(Math.random()*.6).toFixed(2)}s`;$("res").appendChild(p)}}
 function show(id,keep){const s=S.find(x=>x.id===id)||S[0];
  for(const b of nav.children)b.setAttribute("aria-selected",b.dataset.id===s.id);
  main.innerHTML=s.k==="home"?home():s.k==="check"?check(s):s.k==="inv"?inv():s.k==="cases"?cases(s):quiz();
- if(s.k==="inv")sumUpd();
+ if(s.k==="inv")sumUpd();if(s.k==="quiz")qzFx();
  if(location.hash!=="#"+s.id)history.replaceState(null,"","#"+s.id);
  if(!keep)scrollTo({top:Math.min(scrollY,nav.offsetTop)});
  const nb=nav.querySelector(`[data-id="${s.id}"]`);if(nb)nav.scrollTo({left:nb.offsetLeft-16,behavior:"smooth"})}
@@ -215,8 +243,10 @@ nav.addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.
 main.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)return show(g.dataset.go);
  const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act;
  if(a==="reset"){for(const k in st.c)if(k.startsWith(t.dataset.s+"-"))delete st.c[k];save();upd();show(t.dataset.s,1)}
- if(a==="ans"){st.quiz[t.dataset.q]=+t.dataset.o;save();show("examen",1)}
- if(a==="rq"){st.quiz={};save();show("examen")}
+ if(a==="qstart"){const n=$("qname").value.trim();if(!n)return $("qname").focus();const o=QZ.map((_,i)=>i);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}st.qz={n,o,a:{},i:0};save();show("examen")}
+ if(a==="ans"&&st.qz.a[st.qz.i]===undefined){st.qz.a[st.qz.i]=+t.dataset.o;save();show("examen",1);main.querySelector('[data-act="qnext"]').scrollIntoView({block:"nearest",behavior:"smooth"})}
+ if(a==="qnext"){st.qz.i++;save();show("examen")}
+ if(a==="qreset"){st.qz={n:st.qz.n};save();show("examen")}
  if(a==="add"){const n=$("nn").value.trim();if(!n)return $("nn").focus();st.extra.push({s:+$("ns").value,n});save();show("inventario",1)}
  if(a==="del"){const i=+t.dataset.i;st.extra.splice(i,1);const ni={};for(const k in st.inv){if(!k.startsWith("x-"))ni[k]=st.inv[k];else{const j=+k.slice(2);if(j<i)ni[k]=st.inv[k];else if(j>i)ni["x-"+(j-1)]=st.inv[k]}}st.inv=ni;save();show("inventario",1)}
  if(a==="clear"){if(t.dataset.sure){st.inv={};st.meta={};save();show("inventario",1)}else{t.dataset.sure=1;t.textContent="Tocá de nuevo para borrar todo"}}
@@ -227,7 +257,7 @@ main.addEventListener("input",e=>{const t=e.target;
  if(t.dataset.inv){const k=t.dataset.inv;st.inv[k]=st.inv[k]||{};st.inv[k][t.dataset.f]=t.value;save();const b=badge(k),el=$("b-"+k);el.textContent=b[0];el.className="bd "+b[1];sumUpd()}
  if(t.dataset.meta){st.meta[t.dataset.meta]=t.value;save()}
  if(t.dataset.tel){const n=t.dataset.tel;st.tel[n]=t.value;save();const a=$("t-"+n);a.hidden=!t.value.trim();a.href="tel:"+t.value.replace(/[^\d+]/g,"")}});
-main.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="nn"){e.preventDefault();main.querySelector('[data-act="add"]').click()}});
+main.addEventListener("keydown",e=>{const b=e.key==="Enter"&&{nn:"add",qname:"qstart"}[e.target.id];if(b){e.preventDefault();main.querySelector(`[data-act="${b}"]`).click()}});
 addEventListener("hashchange",()=>show(cur()));
 show(cur(),1);upd();
 }
