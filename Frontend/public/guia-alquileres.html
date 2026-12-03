@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e4a66">
+<meta name="apple-mobile-web-app-title" content="Guía alquileres">
+<title>Guía de alquileres · Silvia Fernández Propiedades</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ef,#0b1a24);--ink:light-dark(#10222e,#eef3f5);--mar:#0e4a66;--mar2:light-dark(#dcebf1,#13303f);--arena:light-dark(#f1e4c8,#2a2a22);--coral:#ef5b3f;--line:light-dark(#e4dccb,#24404f);--card:light-dark(#fff,#102633);--soft:light-dark(#5b6b74,#a9bac2);--okb:light-dark(#d8f0e3,#163d2a);--okt:light-dark(#11643a,#8fe0b3);--badb:light-dark(#fde0d9,#4a1d14);--badt:light-dark(#a3301a,#ffb3a3)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--mar);color:#fff;padding:28px max(5vw,16px) 0;overflow:hidden}
+.hw{max-width:900px;margin:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:end}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+header p{margin:0 0 20px;opacity:.88;max-width:40ch}
+.tot{display:flex;align-items:center;gap:10px;margin-bottom:26px;font-weight:600;font-size:15px}
+.tot .bar{flex:1;height:10px;background:#ffffff30;border-radius:9px;overflow:hidden;max-width:200px}
+.tot i{display:block;height:100%;background:var(--coral);width:0;transition:width .4s}
+header svg{width:100%;height:auto;display:block}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);scroll-snap-type:x mandatory;scrollbar-width:none}
+nav button{flex:none;scroll-snap-align:start;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Outfit,sans-serif;cursor:pointer}
+nav button[aria-selected=true]{background:var(--mar);border-color:var(--mar);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+main{max-width:760px;margin:auto;padding:24px max(5vw,16px) 60px}
+h2{font-size:30px;line-height:1.1;margin:6px 0 6px}
+.intro{color:var(--soft);margin:0 0 18px}
+.prog{font-size:14px;color:var(--soft);margin-bottom:18px}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.blk h3{margin:0;padding:14px 16px;font-size:17px;background:var(--mar2);display:flex;justify-content:space-between;gap:8px}
+.blk h3 small{font-weight:600;color:var(--soft);white-space:nowrap}
+label.ck{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}
+.blk h3+label.ck{border-top:0}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;border:2px solid var(--mar);border-radius:7px;margin:1px 0 0;display:grid;place-content:center;background:var(--card);cursor:pointer}
+@media(prefers-color-scheme:dark){input[type=checkbox]{border-color:#7fb6cc}}
+input:checked{background:var(--mar)!important;border-color:var(--mar)!important}
+input:checked::after{content:"";width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+input:checked+span{color:var(--soft);text-decoration:line-through}
+.tip{background:var(--arena);border-radius:14px;padding:14px 16px;margin:16px 0;border-left:5px solid var(--coral)}
+.tip b{display:block;margin-bottom:2px}
+.it{border-top:1px solid var(--line);padding:12px 16px}
+.blk h3+.it{border-top:0}
+.it b{display:block}.it span{color:var(--soft)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 18px}
+.flow button{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px/1.3 Outfit,sans-serif;cursor:pointer;min-height:44px}
+.flow button b{display:block;font-size:16px}.flow button span{color:var(--soft);font-size:14px}
+.say{margin:0;padding:12px 16px;border-top:1px solid var(--line);font-style:italic}
+.blk h3+.say{border-top:0}
+.say::before{content:"“";color:var(--coral);font-weight:800;margin-right:2px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+.meta label,.addf label{display:block;font-size:14px;color:var(--soft)}
+.fld{width:100%;height:44px;font:16px Outfit,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-top:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 76px;gap:8px;align-items:center;padding:8px 12px 8px 16px;border-top:1px solid var(--line)}
+.row.hd{font-size:13px;color:var(--soft);border-top:0;padding-block:8px 2px}
+.row.hd span{text-align:center}
+.num{width:100%;height:44px;font:16px Outfit,sans-serif;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0}
+.bd{font-size:13px;font-weight:600;text-align:center;border-radius:20px;padding:4px 4px;white-space:nowrap}
+.ok{background:var(--okb);color:var(--okt)}.bad{background:var(--badb);color:var(--badt)}
+.nm{display:flex;gap:6px;align-items:center}
+.del{border:0;background:none;color:var(--soft);font-size:20px;cursor:pointer;width:32px;height:32px;flex:none}
+.addf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end;padding:14px 16px}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--mar);background:var(--mar);color:#fff;font:600 15px Outfit,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.sum{background:var(--mar);color:#fff;border-radius:16px;padding:16px;margin:16px 0}
+.sum strong{font-size:28px;display:block;line-height:1.1}
+pre.out{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font:14px/1.5 Outfit,sans-serif;margin:0}
+.msg{font-weight:600;color:var(--okt)}
+.tel{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}
+.blk h3+.tel{border-top:0}
+.tel a{color:var(--coral);font-weight:600;white-space:nowrap;padding:10px 4px}
+.q{padding:14px 16px;border-top:1px solid var(--line)}
+.blk h3+.q{border-top:0}
+.q p{margin:0 0 10px;font-weight:600}
+.op{display:block;width:100%;text-align:left;margin-top:6px;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px/1.35 Outfit,sans-serif;cursor:pointer}
+.op.r{background:var(--okb);color:var(--okt);border-color:transparent;font-weight:600}
+.op.w{background:var(--badb);color:var(--badt);border-color:transparent}
+.ex{margin:10px 0 0;color:var(--soft);font-size:15px}
+.score{font-size:clamp(40px,10vw,56px);font-weight:800;line-height:1}
+footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
+@media(max-width:600px){.hw{grid-template-columns:1fr}header svg{max-width:300px;margin:auto}.row{grid-template-columns:minmax(0,1fr) 54px 54px 64px;gap:6px;padding-left:12px}.addf{grid-template-columns:1fr}.tel{grid-template-columns:90px minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="hw">
+  <div>
+   <h1>Check-in, check-out e inventario</h1>
+   <p>La guía de bolsillo del equipo de alquileres. Tildá cada punto mientras recorrés la casa.</p>
+   <div class="tot"><div class="bar"><i id="tb"></i></div><span id="tt">0%</span></div>
+  </div>
+  <svg viewBox="0 0 360 220" aria-hidden="true">
+   <path d="M0 220 Q90 170 180 190 T360 175 V220Z" fill="#f1e4c8"/>
+   <path d="M0 220 Q120 196 240 206 T360 200 V220Z" fill="#e2d0a8"/>
+   <g fill="#0a3a52"><path d="M30 190 l22-70 22 70Z"/><path d="M58 192 l16-48 16 48Z"/><path d="M290 185 l26-85 26 85Z"/><path d="M315 186 l18-55 18 55Z"/></g>
+   <path d="M110 120 L190 62 L270 120Z" fill="#ef5b3f"/><path d="M190 62 L270 120 h-20Z" fill="#c8432b"/>
+   <rect x="124" y="118" width="132" height="76" fill="#fff"/><rect x="236" y="118" width="20" height="76" fill="#e7e1d4"/>
+   <rect x="176" y="146" width="28" height="48" rx="3" fill="#0e4a66"/><circle cx="198" cy="172" r="2" fill="#ffd166"/>
+   <rect x="138" y="136" width="26" height="22" fill="#9fd0e3"/><rect x="216" y="136" width="26" height="22" fill="#9fd0e3"/>
+   <g transform="translate(40 30)"><line x1="0" y1="0" x2="0" y2="22" stroke="#fff" stroke-width="2"/><circle cx="0" cy="34" r="12" fill="none" stroke="#ffd166" stroke-width="5"/><rect x="-3" y="44" width="6" height="34" fill="#ffd166"/><rect x="3" y="64" width="9" height="5" fill="#ffd166"/><rect x="3" y="72" width="7" height="5" fill="#ffd166"/></g>
+  </svg>
+ </div>
+</header>
+<nav id="nav" role="tablist"></nav>
+<main id="main"></main>
+<footer>Silvia Fernández Propiedades · Mar Azul y Mar de las Pampas<br>Lo que tildes y cargues queda guardado en tu celular.</footer>
+<script>
+{
+const S=[
+{id:"inicio",t:"Inicio",k:"home"},
+{id:"antes",t:"Antes de entregar",k:"check",d:"El día previo o la mañana del ingreso. La casa tiene que estar lista antes de que llegue el inquilino.",b:[
+ ["Limpieza",["Limpieza general hecha y revisada (no solo avisada)","Baños: inodoro, ducha, espejo y desagües sin pelos","Cocina: heladera vacía y limpia, horno y anafe sin grasa","Pisos, telarañas en techos y rincones","Basura retirada, bolsas nuevas en cestos"]],
+ ["Funcionamiento",["Luz en todos los ambientes (probar cada lámpara)","Agua caliente: termotanque o calefón encendido y funcionando","Gas: anafe y horno prenden; garrafa con carga si corresponde","Wi-Fi funcionando y clave anotada a la vista","TV, aire o estufas y bomba de agua probados","Canillas y descargas sin pérdidas"]],
+ ["Ropa y comodidades",["Ropa de cama y toallas según lo contratado","Cantidad de camas armadas igual a cantidad de huéspedes","Papel higiénico y jabón de cortesía"]],
+ ["Llaves y acceso",["Juego completo de llaves probado en cada cerradura","Portón, candado o control remoto funcionando","Contrato, seña y saldo verificados con la oficina"]]],
+ tip:["Si algo no funciona","Se arregla antes del ingreso. Si no llega, la oficina le avisa al inquilino antes de que viaje, no en la puerta."]},
+{id:"checkin",t:"Check-in",k:"check",d:"Recibí al inquilino con la casa lista. Diez minutos bien hechos acá te ahorran discusiones al final.",
+ say:["Hola, soy ___, de Silvia Fernández Propiedades. Bienvenidos.","Antes de dejarlos tranquilos, hagamos una recorrida rápida juntos así les muestro todo y dejamos anotado cómo está la casa.","Cualquier cosa que no funcione, me escriben a este número y lo resolvemos.","La salida es el ___ a las ___ hs. Ese día volvemos a recorrer juntos y se les devuelve el depósito."],
+ b:[
+ ["Recepción",["Presentarse con nombre y de parte de la inmobiliaria","Verificar DNI del titular y cantidad de personas","Cobrar saldo y depósito en garantía (dejar constancia)","Firmar contrato o acta de entrega"]],
+ ["Recorrida con el inquilino",["Recorrer la casa juntos, ambiente por ambiente","Mostrar llaves de paso, térmica y termotanque","Explicar calefacción, parrilla y agua caliente","Mostrar dónde va la basura y qué días pasa el recolector","Pasar Wi-Fi, horario de salida y teléfono de guardia"]],
+ ["Dejar asentado",["Fotos o video del estado al entregar (con fecha)","Anotar cualquier daño previo y que el inquilino lo vea","Cargar las cantidades en la planilla de Inventario","Firmar el inventario los dos","Entregar llaves y anotar cuántas"]]]},
+{id:"inventario",t:"Inventario",k:"inv"},
+{id:"checkout",t:"Check-out",k:"check",d:"Mismo recorrido que en la entrada, con el inventario en la mano y el inquilino presente si se puede.",b:[
+ ["Revisión",["Recorrer juntos con el inventario firmado del ingreso","Cargar la columna Salida en la planilla de Inventario","Revisar paredes, pisos, muebles y colchones","Probar llaves, luces, canillas y electrodomésticos","Mirar exterior: parrilla, jardín, reposeras"]],
+ ["Cierre de la casa",["Verificar que no queden pertenencias olvidadas","Heladera vacía, basura retirada","Ventanas cerradas, luces y gas apagados","Recibir todas las llaves (mismo número que se entregó)"]],
+ ["Depósito",["Si está todo bien: devolver depósito y dejar constancia","Si hay daño o faltante: foto, anotarlo y avisar a la oficina antes de devolver","No discutir montos en el momento: la oficina resuelve","Firmar acta de salida"]]]},
+{id:"imprevistos",t:"Imprevistos",k:"cases",d:"Qué hacer cuando algo sale mal. Regla de oro: avisá a la oficina primero, prometé después.",cases:[
+ ["Falta algo del inventario","Revisar juntos que no esté en otro ambiente. Si no aparece, foto del lugar, anotarlo en el acta y avisar a la oficina."],
+ ["Algo se rompió durante la estadía","Preguntar qué pasó sin acusar. Foto, anotar, y que la oficina defina si se descuenta del depósito."],
+ ["El inquilino llega y algo no funciona","Disculparse, avisar a la oficina y al técnico en el momento, y darle un horario concreto de solución."],
+ ["Hay más personas de las contratadas","No discutir en la puerta. Avisar a la oficina para que lo resuelva según el contrato."],
+ ["El inquilino no está para el check-out","Hacer la revisión igual con fotos de todo y dejar el acta para que la oficina se comunique."],
+ ["Pérdida de agua","Cerrar la llave de paso y llamar al plomero. Avisar a la oficina enseguida."],
+ ["Olor a gas","Cerrar la llave de gas, abrir ventanas, no prender luces ni fuego, salir y llamar al gasista. Avisar a la oficina."],
+ ["Se cortó la luz","Revisar la térmica y el disyuntor. Si están bien, consultar si es un corte de la zona antes de llamar al electricista."]]},
+{id:"examen",t:"Examen",k:"quiz"}
+];
+const RULES=[["Lo que no está escrito al entrar, no se puede reclamar al salir","El inventario firmado es tu respaldo."],["La casa se prueba antes de que llegue el inquilino","Luz, agua caliente, gas y Wi-Fi, nunca con la familia adentro esperando."],["Foto antes, foto después","Mismo ángulo, con fecha. Una foto termina cualquier discusión."],["Nunca prometas ni discutas plata","Depósitos, descuentos y extras los resuelve la oficina."],["Ante la duda, avisá","Un mensaje a la oficina a tiempo vale más que una solución improvisada."]];
+const PHOTOS=["Cada ambiente completo, desde la puerta","Colchones sin sábanas","Paredes y pisos con marcas previas","Heladera, horno y anafe por dentro","Baños: sanitarios, mampara y desagües","Exterior: parrilla, jardín y reposeras","Medidores de luz y gas si se cobra consumo"];
+const FLOW=[["antes","Antes de entregar","Día previo · 40 min"],["checkin","Check-in","Al llegar · 15 min"],["inventario","Inventario","Entrada y salida"],["checkout","Check-out","Al salir · 20 min"],["imprevistos","Imprevistos","Si algo falla"]];
+const INV=[["Cocina",["Platos playos","Platos hondos","Platos de postre","Vasos","Copas","Tazas","Cubiertos (juegos)","Ollas","Sartenes","Pava","Microondas","Tostadora"]],["Dormitorios",["Juegos de sábanas","Almohadas","Acolchados","Mantas"]],["Baños",["Toallas","Toallones","Alfombras de baño"]],["Living y exterior",["Sillas","Reposeras","Controles remotos","Utensilios de parrilla"]]];
+const TELS=["Oficina","Guardia","Plomero","Gasista","Electricista"];
+const QZ=[
+ ["A la salida falta una fuente que no figuraba en el inventario de entrada. ¿Qué pasa?",["Se descuenta del depósito igual","Es muy difícil reclamarla: no estaba anotada","Se le pide al inquilino que la reponga"],1,"Lo que no está escrito al entrar no se puede reclamar al salir. Por eso se anota todo."],
+ ["Llega el grupo y son dos personas más de las contratadas.",["Les decís que no pueden entrar","Los dejás pasar y no decís nada","No discutís en la puerta y avisás a la oficina"],2,"La oficina lo resuelve según el contrato. Vos no negociás en la puerta."],
+ ["En el check-out encontrás una silla rota. ¿Qué hacés con el depósito?",["Foto, lo anotás y avisás a la oficina antes de devolver","Descontás lo que te parece justo","Lo devolvés completo para no tener problemas"],0,"Nunca se discuten montos en el momento: se documenta y decide la oficina."],
+ ["¿Cuándo se prueba el agua caliente?",["Cuando el inquilino la pide","Antes de entregar la casa","En el check-out"],1,"Todo se prueba antes del ingreso, no con la familia esperando."],
+ ["Hay olor a gas en la casa.",["Prender la luz para ver mejor","Cerrar la llave de gas, ventilar y llamar al gasista","Esperar a ver si se va"],1,"Sin luces ni fuego: cerrar, ventilar, salir y llamar."],
+ ["¿Qué palabras usamos para el estado de las cosas?",["Lindo, feo, roto","Nuevo, Bueno, Con uso, Dañado","Del 1 al 10"],1,"Siempre las mismas cuatro palabras, así todos anotan igual."],
+ ["El inquilino no aparece para el check-out.",["Se suspende hasta que aparezca","Se revisa igual, con fotos de todo","Se devuelve el depósito sin revisar"],1,"La revisión se hace igual y la oficina se comunica después."],
+ ["¿Qué fotos van sí o sí?",["Solo las de los daños","Ninguna, alcanza con el acta","Cada ambiente completo al entrar y al salir"],2,"Foto antes, foto después, mismo ángulo y con fecha."]
+];
+const K="sf-alq-v2";let st={};try{st=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+for(const f of["c","inv","meta","tel","quiz"])st[f]=st[f]||{};st.extra=st.extra||[];
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const nav=$("nav"),main=$("main");
+const keysOf=s=>(s.b||[]).flatMap((b,i)=>b[1].map((_,j)=>s.id+"-"+i+"-"+j));
+const all=S.flatMap(keysOf);
+nav.innerHTML=S.map(s=>`<button role="tab" data-id="${s.id}">${s.t}</button>`).join("");
+const cnt=s=>{const ks=keysOf(s);return[ks.filter(k=>st.c[k]).length,ks.length]};
+function upd(){const n=all.filter(k=>st.c[k]).length,p=Math.round(n/all.length*100);$("tb").style.width=p+"%";$("tt").textContent=p+"% de los checklists"}
+const today=()=>{const d=new Date();return d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear()};
+function invItems(){const r=[];INV.forEach((s,i)=>s[1].forEach((n,j)=>r.push({k:"d-"+i+"-"+j,s:i,n})));st.extra.forEach((x,i)=>r.push({k:"x-"+i,s:x.s,n:x.n,x:i}));return r}
+function badge(k){const v=st.inv[k]||{},e=v.e,s=v.s;if(e===undefined||e==="")return["",""];if(s===undefined||s==="")return["Pendiente",""];const d=+s-+e;return d<0?["Faltan "+(-d),"bad"]:d===0?["OK","ok"]:["+"+d,"ok"]}
+function home(){return`<h2>Cómo usar esta guía</h2><p class="intro">Seguí las pestañas en orden en cada alquiler. Los checklists se tildan, el inventario se carga con números y al final hay un examen corto para ver si quedó todo claro.</p>
+<div class="flow">${FLOW.map(f=>`<button data-go="${f[0]}"><b>${f[1]}</b><span>${f[2]}</span></button>`).join("")}</div>
+<section class="blk"><h3>Las 5 reglas de oro</h3>${RULES.map(r=>`<div class="it"><b>${r[0]}</b><span>${r[1]}</span></div>`).join("")}</section>
+<section class="blk"><h3>Qué fotografiar siempre<small>${PHOTOS.length} fotos</small></h3>${PHOTOS.map((p,i)=>{const k="foto-"+i;return`<label class="ck"><input type="checkbox" data-k="${k}"${st.c[k]?" checked":""}><span>${p}</span></label>`}).join("")}</section>
+<div class="tip"><b>Estado de las cosas</b>Usá siempre las mismas cuatro palabras: Nuevo · Bueno · Con uso · Dañado.</div>`}
+function check(s){const[c,t]=cnt(s);let h=`<h2>${s.t}</h2><p class="intro">${s.d}</p><div class="prog" id="pg">${c} de ${t} puntos tildados</div>`;
+ if(s.say)h+=`<section class="blk"><h3>Qué decir al recibirlos</h3>${s.say.map(x=>`<p class="say">${x}</p>`).join("")}</section>`;
+ h+=s.b.map((b,i)=>`<section class="blk"><h3>${b[0]}<small>${b[1].length} puntos</small></h3>${b[1].map((it,j)=>{const k=s.id+"-"+i+"-"+j;return`<label class="ck"><input type="checkbox" data-k="${k}"${st.c[k]?" checked":""}><span>${it}</span></label>`}).join("")}</section>`).join("");
+ if(s.tip)h+=`<div class="tip"><b>${s.tip[0]}</b>${s.tip[1]}</div>`;
+ return h+`<button class="btn ghost" data-act="reset" data-s="${s.id}">Empezar de nuevo esta sección</button>`}
+function inv(){const it=invItems();const m=st.meta;
+ let h=`<h2>Planilla de inventario</h2><p class="intro">Cargá las cantidades al entrar y al salir. Los faltantes aparecen solos y el resumen se copia listo para mandar por WhatsApp a la oficina.</p>
+ <div class="meta"><label>Propiedad o ID<input class="fld" data-meta="prop" value="${esc(m.prop)}" placeholder="Ej: ID 1234"></label><label>Inquilino<input class="fld" data-meta="inq" value="${esc(m.inq)}" placeholder="Nombre del titular"></label><label>Fecha<input class="fld" data-meta="fecha" value="${esc(m.fecha||today())}"></label></div>
+ <div class="sum" id="sum"></div>`;
+ h+=INV.map((s,i)=>`<section class="blk"><h3>${s[0]}</h3><div class="row hd"><span style="text-align:left">Ítem</span><span>Entrada</span><span>Salida</span><span>Estado</span></div>${it.filter(x=>x.s===i).map(x=>{const v=st.inv[x.k]||{},b=badge(x.k);return`<div class="row"><div class="nm">${x.x!==undefined?`<button class="del" data-act="del" data-i="${x.x}" aria-label="Quitar ${esc(x.n)}">×</button>`:""}<span>${esc(x.n)}</span></div><input class="num" type="number" inputmode="numeric" min="0" data-inv="${x.k}" data-f="e" value="${esc(v.e)}" aria-label="${esc(x.n)} entrada"><input class="num" type="number" inputmode="numeric" min="0" data-inv="${x.k}" data-f="s" value="${esc(v.s)}" aria-label="${esc(x.n)} salida"><span class="bd ${b[1]}" id="b-${x.k}">${b[0]}</span></div>`}).join("")}</section>`).join("");
+ h+=`<section class="blk"><h3>Agregar un ítem de esta casa</h3><div class="addf"><label>Sector<select class="fld" id="ns">${INV.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join("")}</select></label><label>Nombre<input class="fld" id="nn" placeholder="Ej: Ventilador de pie"></label><button class="btn" data-act="add">Agregar</button></div></section>
+ <div class="acts"><button class="btn" data-act="copy">Copiar resumen para WhatsApp</button><button class="btn ghost" data-act="clear">Limpiar planilla</button></div><div id="cm"></div>`;
+ return h}
+function sumUpd(){const it=invItems();let f=0,p=0,c=0;for(const x of it){const b=badge(x.k);if(b[1]==="bad")f++;else if(b[0]==="Pendiente")p++;else if(b[0])c++}
+ const el=$("sum");if(el)el.innerHTML=f?`<strong>${f} ${f===1?"faltante":"faltantes"}</strong>Revisalo con el inquilino y avisá a la oficina antes de devolver el depósito.`:p?`<strong>${p} por controlar</strong>Ítems con entrada cargada que todavía no tienen salida.`:c?`<strong>Todo completo</strong>No hay faltantes en lo que cargaste.`:`<strong>Sin cargar</strong>Empezá por la columna Entrada en el check-in.`}
+function resumen(){const m=st.meta,it=invItems();const fl=it.filter(x=>badge(x.k)[1]==="bad").map(x=>{const v=st.inv[x.k];return`- ${x.n}: entraron ${v.e}, salieron ${v.s} (faltan ${v.e-v.s})`});
+ const pend=it.filter(x=>badge(x.k)[0]==="Pendiente").map(x=>"- "+x.n);
+ let t=`*Inventario ${m.prop||"(sin ID)"}*\nInquilino: ${m.inq||"-"}\nFecha: ${m.fecha||today()}\n\n`;
+ t+=fl.length?`Faltantes:\n${fl.join("\n")}\n`:"Sin faltantes.\n";
+ if(pend.length)t+=`\nSin controlar a la salida:\n${pend.join("\n")}\n`;
+ return t}
+function cases(s){return`<h2>${s.t}</h2><p class="intro">${s.d}</p><section class="blk"><h3>Situaciones frecuentes</h3>${s.cases.map(c=>`<div class="it"><b>${c[0]}</b><span>${c[1]}</span></div>`).join("")}</section>
+ <section class="blk"><h3>Teléfonos de guardia</h3>${TELS.map(n=>{const v=st.tel[n]||"";return`<div class="tel"><span>${n}</span><input class="fld" type="tel" inputmode="tel" data-tel="${n}" value="${esc(v)}" placeholder="Cargar número" aria-label="Teléfono ${n}"><a id="t-${n}" href="tel:${esc(v.replace(/[^\d+]/g,""))}"${v?"":" hidden"}>Llamar</a></div>`}).join("")}</section>
+ <div class="tip"><b>Cargalos una vez</b>Quedan guardados en tu celular para la próxima.</div>`}
+function quiz(){const n=QZ.filter((q,i)=>st.quiz[i]!==undefined).length,ok=QZ.filter((q,i)=>st.quiz[i]===q[2]).length;
+ let h=`<h2>Examen de capacitación</h2><p class="intro">Ocho preguntas sobre lo que vimos. Elegí una respuesta en cada una y mirá la explicación.</p>`;
+ h+=`<div class="sum"><span class="score">${ok}/${QZ.length}</span><br>${n<QZ.length?`Respondiste ${n} de ${QZ.length}.`:ok===QZ.length?"Perfecto. Estás listo para hacer check-ins solo.":ok>=6?"Muy bien. Repasá las que fallaste.":"Repasá la guía y volvé a intentarlo."}</div>`;
+ h+=`<section class="blk"><h3>Preguntas</h3>${QZ.map((q,i)=>{const a=st.quiz[i];return`<div class="q"><p>${q[0]}</p>${q[1].map((o,j)=>{const cl=a===undefined?"":j===q[2]?" r":j===a?" w":"";return`<button class="op${cl}" data-act="ans" data-q="${i}" data-o="${j}"${a!==undefined?" disabled":""}>${o}</button>`}).join("")}${a!==undefined?`<p class="ex">${q[3]}</p>`:""}</div>`}).join("")}</section>
+ <button class="btn ghost" data-act="rq">Volver a hacer el examen</button>`;
+ return h}
+function show(id,keep){const s=S.find(x=>x.id===id)||S[0];
+ for(const b of nav.children)b.setAttribute("aria-selected",b.dataset.id===s.id);
+ main.innerHTML=s.k==="home"?home():s.k==="check"?check(s):s.k==="inv"?inv():s.k==="cases"?cases(s):quiz();
+ if(s.k==="inv")sumUpd();
+ if(location.hash!=="#"+s.id)history.replaceState(null,"","#"+s.id);
+ if(!keep)scrollTo({top:Math.min(scrollY,nav.offsetTop)});
+ const nb=nav.querySelector(`[data-id="${s.id}"]`);if(nb)nav.scrollTo({left:nb.offsetLeft-16,behavior:"smooth"})}
+const cur=()=>(S.find(x=>x.id===location.hash.slice(1))||S[0]).id;
+nav.addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.id)});
+main.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)return show(g.dataset.go);
+ const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act;
+ if(a==="reset"){for(const k in st.c)if(k.startsWith(t.dataset.s+"-"))delete st.c[k];save();upd();show(t.dataset.s,1)}
+ if(a==="ans"){st.quiz[t.dataset.q]=+t.dataset.o;save();show("examen",1)}
+ if(a==="rq"){st.quiz={};save();show("examen")}
+ if(a==="add"){const n=$("nn").value.trim();if(!n)return $("nn").focus();st.extra.push({s:+$("ns").value,n});save();show("inventario",1)}
+ if(a==="del"){const i=+t.dataset.i;st.extra.splice(i,1);const ni={};for(const k in st.inv){if(!k.startsWith("x-"))ni[k]=st.inv[k];else{const j=+k.slice(2);if(j<i)ni[k]=st.inv[k];else if(j>i)ni["x-"+(j-1)]=st.inv[k]}}st.inv=ni;save();show("inventario",1)}
+ if(a==="clear"){if(t.dataset.sure){st.inv={};st.meta={};save();show("inventario",1)}else{t.dataset.sure=1;t.textContent="Tocá de nuevo para borrar todo"}}
+ if(a==="copy"){const txt=resumen(),cm=$("cm");const fb=()=>{cm.innerHTML=`<p class="msg">Copiá este texto:</p><pre class="out"></pre>`;cm.querySelector("pre").textContent=txt};
+  try{navigator.clipboard.writeText(txt).then(()=>{cm.innerHTML=`<p class="msg">Copiado. Pegalo en el chat de la oficina.</p><pre class="out"></pre>`;cm.querySelector("pre").textContent=txt},fb)}catch(err){fb()}}});
+main.addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?st.c[k]=1:delete st.c[k];save();upd();const s=S.find(x=>k.startsWith(x.id+"-")&&x.b);if(s&&$("pg")){const[c,t]=cnt(s);$("pg").textContent=`${c} de ${t} puntos tildados`}});
+main.addEventListener("input",e=>{const t=e.target;
+ if(t.dataset.inv){const k=t.dataset.inv;st.inv[k]=st.inv[k]||{};st.inv[k][t.dataset.f]=t.value;save();const b=badge(k),el=$("b-"+k);el.textContent=b[0];el.className="bd "+b[1];sumUpd()}
+ if(t.dataset.meta){st.meta[t.dataset.meta]=t.value;save()}
+ if(t.dataset.tel){const n=t.dataset.tel;st.tel[n]=t.value;save();const a=$("t-"+n);a.hidden=!t.value.trim();a.href="tel:"+t.value.replace(/[^\d+]/g,"")}});
+main.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="nn"){e.preventDefault();main.querySelector('[data-act="add"]').click()}});
+addEventListener("hashchange",()=>show(cur()));
+show(cur(),1);upd();
+}
+</script>
+</body>
+</html>
