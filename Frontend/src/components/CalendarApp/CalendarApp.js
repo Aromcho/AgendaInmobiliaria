@@ -366,14 +366,16 @@ function App({ onLogout, session }) {
     setRecepForm(null);
   };
   // Actualización optimista (UI al instante) + persistencia en el backend, edición inline en RecepDetail
+  // Hay números de captación repetidos de antes: se identifica cada una por su _id (y por número si no lo tiene)
+  const rKey = (it) => String(it?._id || it?.num);
   const patchReception = async (item, fields) => {
-    setReception((list) => list.map((it) => (it.num === item.num ? { ...it, ...fields } : it)));
-    setRecepDetail((d) => (d && d.num === item.num ? { ...d, ...fields } : d));
-    await updateResource('reception', item.num, fields);
+    setReception((list) => list.map((it) => (rKey(it) === rKey(item) ? { ...it, ...fields } : it)));
+    setRecepDetail((d) => (d && rKey(d) === rKey(item) ? { ...d, ...fields } : d));
+    await updateResource('reception', rKey(item), fields);
   };
   const deleteReception = async (item) => {
-    await deleteResource('reception', item.num);
-    setReception((list) => list.filter((it) => it.num !== item.num));
+    await deleteResource('reception', rKey(item));
+    setReception((list) => list.filter((it) => rKey(it) !== rKey(item)));
     setRecepDetail(null);
   };
 
@@ -507,6 +509,9 @@ function App({ onLogout, session }) {
       e("div", { className: "shell-top" },
         e("div", { className: "brand-mini" }, e("img", { src: "/logo.webp", alt: "Silvia Fernández" })),
         isMobile ? e("h1", { className: "mobile-tab-title" }, MOBILE_TITLES[tab] || "") : toolbar,
+        // X1: misma sesión en las dos apps; este botón lleva al CRM ya logueado
+        e("a", { className: "today-btn app-switch", href: "https://crm.silviafernandezpropiedades.com.ar/", title: "Ir al CRM (misma sesión)" },
+          e(I.ExternalLink, { width: 14, height: 14 }), isMobile ? null : "CRM"),
         e(NotificationBell, { onNavigate: openFromNotification }),
         e("div", { className: "profile-mini" },
           e(ProfileAvatar, { email: session?.email, name: session?.name, size: 34 }),
@@ -529,6 +534,12 @@ function App({ onLogout, session }) {
       item: recepDetail, onClose: () => setRecepDetail(null),
       onSave: (fields) => patchReception(recepDetail, fields),
       onDelete: deleteReception,
+      // A3: la captación quedó creada en el CRM (el servidor devuelve el ítem con el vínculo)
+      onCrmCreated: (updated) => {
+        if (!updated) return;
+        setReception((list) => list.map((it) => (rKey(it) === rKey(updated) ? { ...it, ...updated, id: it.id } : it)));
+        setRecepDetail((d) => (d && rKey(d) === rKey(updated) ? { ...d, ...updated, id: d.id } : d));
+      },
     }) : null,
     recepForm ? e(RecepForm, {
       nextNum: reception.reduce((m, it) => Math.max(m, it.num || 0), 0) + 1,

@@ -28,6 +28,33 @@ async function requestJSON(path, options = {}) {
   return data;
 }
 
+// Igual que requestJSON pero devuelve también el mensaje de error del servidor
+export async function requestWithStatus(path, options = {}) {
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (response.status === 401 && _onUnauthorized && !path.includes('/crm')) _onUnauthorized();
+    return { ok: response.ok, status: response.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { message: 'Sin conexión con el servidor.' } };
+  }
+}
+
+// A3: crea en el CRM la propiedad de una captación (queda en tasación y vinculada)
+export function checkCrmAccess() {
+  return requestWithStatus('/reception/crm-access');
+}
+
+export function createReceptionInCrm(num, body) {
+  return requestWithStatus(`/reception/${num}/crm`, { method: 'POST', body: JSON.stringify(body || {}) });
+}
+
 export async function getSession() {
   return requestJSON('/sessions/online');
 }

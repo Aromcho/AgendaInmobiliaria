@@ -13,7 +13,7 @@
 /* Tabla de recepción */
 .recep-card{overflow:hidden;display:flex;flex-direction:column;}
 .rc-table{flex:1;min-height:0;display:flex;flex-direction:column;}
-.rc-head,.rc-row{display:grid;grid-template-columns:46px 16px minmax(0,1fr) 168px 132px 252px 26px;align-items:center;gap:14px;}
+.rc-head,.rc-row{display:grid;grid-template-columns:46px 16px minmax(0,1fr) 160px 132px 296px 26px;align-items:center;gap:14px;}
 .rc-head{padding:13px 22px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.5px;
   text-transform:uppercase;color:var(--ink-3);flex-shrink:0;}
 .rc-h-num{text-align:center;}
@@ -45,6 +45,42 @@
 .step-dot.partial{background:#fbf0db;color:#b8791b;}
 .step-dot.na{background:var(--line-2);color:var(--ink-3);}
 .sd-dash{width:9px;height:2px;border-radius:2px;background:currentColor;}
+/* A3: cada paso con su nombre debajo del ícono */
+.step-chip{display:flex;flex-direction:column;align-items:center;gap:2px;width:46px;flex-shrink:0;}
+.step-chip-lbl{font-size:9.5px;font-weight:700;letter-spacing:.1px;color:var(--ink-3);white-space:nowrap;line-height:1.1;}
+.step-chip.done .step-chip-lbl{color:var(--green-700);}
+.step-chip.missing .step-chip-lbl{color:#c2453f;}
+.step-chip.partial .step-chip-lbl{color:#a66d14;}
+.rc-steps .step-chip{width:44px;}
+/* Valor: aviso si parece mal escrito */
+.rc-valor-txt{display:inline-flex;align-items:center;gap:4px;}
+.rc-valor-txt.warn{color:#b8791b;}
+.rc-valor-warn{font-size:12px;}
+.rc-crm-badge{display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;letter-spacing:.4px;padding:2px 6px;border-radius:6px;
+  background:var(--mint-100);color:var(--green-800);flex-shrink:0;}
+/* Detalle: valor numérico + bloque «Crear en el CRM» */
+.rd-value.warn{background:#fdf6e7;}
+.rd-value .dc-val{cursor:pointer;}
+.rd-value-edit{display:flex;align-items:center;gap:6px;}
+.rd-value-edit select,.rd-value-edit input,.rd-crm-row select,.rf-value select,.rf-value input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;
+  font-weight:600;background:#fff;outline:none;min-width:0;}
+.rd-value-edit input{flex:1;width:100%;}
+.rd-value-edit input:focus,.rd-crm-row select:focus,.rf-value input:focus{border-color:var(--green-500);box-shadow:0 0 0 3px var(--mint-100);}
+.rd-value-warn{font-size:11.5px;font-weight:600;color:#9a6410;margin-top:4px;line-height:1.35;}
+.rd-crm{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px dashed var(--mint-400);border-radius:14px;padding:12px 14px;background:var(--mint-50);}
+.rd-crm.done{border-style:solid;border-color:#cfe9dc;background:#f5fbf8;}
+.rd-crm-ico{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#e7f4ee;color:var(--green-700);flex-shrink:0;}
+.rd-crm-text{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px;}
+.rd-crm-text b{font-size:13.5px;color:var(--ink);}
+.rd-crm-text span{font-size:12px;color:var(--ink-2);line-height:1.35;}
+.rd-crm-form{width:100%;display:flex;flex-direction:column;gap:10px;}
+.rd-crm-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.rd-crm-row label{display:flex;flex-direction:column;gap:4px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--ink-3);}
+.rd-crm-error{font-size:12.5px;font-weight:600;color:#c2453f;background:#fbe9e8;border-radius:8px;padding:8px 10px;}
+.rd-crm-actions{display:flex;justify-content:flex-end;gap:8px;}
+.rf-value{display:flex;gap:6px;}
+.rf-value input{flex:1;width:100%;}
+.rf-value-preview{display:block;font-size:11.5px;font-weight:700;color:var(--green-700);margin-top:4px;}
 .rc-prog{font-size:11.5px;font-weight:800;color:var(--ink-3);margin-left:5px;min-width:26px;}
 .rc-chev{color:var(--ink-3);display:flex;justify-content:center;}
 .rc-row:hover .rc-chev{color:var(--green-700);}
@@ -130,6 +166,21 @@
 .rcm-valor{font-size:12.5px;font-weight:700;color:var(--green-800);flex-shrink:0;}
 .rcm-side{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding-top:2px;}
 .rcm-prog{font-size:10.5px;font-weight:800;color:var(--ink-3);}
+.rcm-card{flex-wrap:wrap;}
+.rcm-steps{flex-basis:100%;display:flex;justify-content:space-between;gap:2px;padding-top:9px;margin-top:2px;border-top:1px solid var(--line-2);}
+.rcm-steps .step-chip{width:auto;flex:1;}
+
+/* ---------- Pantallas medianas (tablet / ventana angosta): la propiedad no se aplasta ---------- */
+@media (max-width:1180px){
+  .rc-head,.rc-row{grid-template-columns:40px 12px minmax(0,1fr) 30px 104px 244px 16px;gap:10px;}
+  .rc-head,.rc-row{padding-left:16px;padding-right:16px;}
+  .rc-resp-name,.rc-resp-none{display:none;}
+  .rc-h-resp{visibility:hidden;}
+  .rc-steps{gap:3px;}
+  .rc-steps .step-chip{width:40px;}
+  .rc-prog{margin-left:2px;min-width:22px;}
+  .rc-prop-sub span{max-width:150px;}
+}
 
 /* ---------- Mobile ---------- */
 @media (max-width:760px){

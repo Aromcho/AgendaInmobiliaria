@@ -31,6 +31,13 @@ const receptionSchema = new Schema(
       descripcion: { type: String, default: 'missing' },
     },
     flags: { type: [String], default: [] },
+    // A3: valor como número (el texto «valor» se sigue guardando formateado para mostrarlo)
+    valorMonto: { type: Number, default: null },
+    valorMoneda: { type: String, default: '' },
+    // A3: propiedad creada en el CRM a partir de esta captación
+    crmPropertyId: { type: String, default: '' },
+    crmCreatedAt: { type: Date, default: null },
+    crmCreatedBy: { type: String, default: '' },
   },
   { timestamps: true }
 );
