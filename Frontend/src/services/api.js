@@ -51,6 +51,20 @@ export function checkCrmAccess() {
   return requestWithStatus('/reception/crm-access');
 }
 
+// A2 / X2: clientes y la misma persona en el CRM
+export function getClientCrm(id) {
+  return requestWithStatus(`/clients/${id}/crm`);
+}
+export function searchCrmPeople(q) {
+  return requestWithStatus(`/clients/crm-search?q=${encodeURIComponent(q || '')}`);
+}
+export function getCrmPersonPrefill(key) {
+  return requestWithStatus(`/clients/crm-person?key=${encodeURIComponent(key || '')}`);
+}
+export function markClientMatchesSeen(id) {
+  return requestWithStatus(`/clients/${id}/matches-seen`, { method: 'POST', body: '{}' });
+}
+
 export function createReceptionInCrm(num, body) {
   return requestWithStatus(`/reception/${num}/crm`, { method: 'POST', body: JSON.stringify(body || {}) });
 }

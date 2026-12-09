@@ -13,7 +13,7 @@ import * as ClientesNS from '../Clientes/Clientes';
 import { UsuariosView } from '../Users/Users';
 import { NotificationBell } from '../Notifications/Notifications';
 import './CalendarApp.css';
-import { createResource, deleteResource, fetchCollection, logout as apiLogout, updateResource } from '@/services/api';
+import { createResource, deleteResource, fetchCollection, logout as apiLogout, updateResource, markClientMatchesSeen, getCrmPersonPrefill } from '@/services/api';
 /* App principal — shell con pestañas (calendario / tareas / recepción / agenda) */
 
 const e = React.createElement;
@@ -58,6 +58,7 @@ function App({ onLogout, session }) {
   const [taskForm, setTaskForm] = useState(null);     // { listId, card } al editar una tarjeta
   const [reception, setReception] = useState([]);
   const [clients, setClients] = useState([]);
+  const [clientsLoaded, setClientsLoaded] = useState(false);
   const [clientAgent, setClientAgent] = useState("__all");
   const [clientView, setClientView] = useState("grid"); // grid | list
   const [clientForm, setClientForm] = useState(null);     // null cerrado; {} abierto (alta)
@@ -180,6 +181,7 @@ function App({ onLogout, session }) {
     fetchCollection('clients').then((remote) => {
       if (!active || !remote) return;
       setClients(remote.map((x) => ({ ...x, id: x.id || x._id })));
+      setClientsLoaded(true);
     });
     return () => { active = false; };
   }, []);
@@ -403,6 +405,46 @@ function App({ onLogout, session }) {
     setClients((list) => list.filter((it) => it.id !== item.id));
     setClientDetail((d) => (d && d.id === item.id ? null : d));
   };
+  // A2: «Listo, las vi» — las coincidencias de hoy dejan de marcarse como nuevas
+  const markMatchesSeen = async (item) => {
+    const r = await markClientMatchesSeen(item.id);
+    if (!r.ok || !r.data) return;
+    const merged = { ...r.data, id: r.data.id || r.data._id };
+    setClients((list) => list.map((it) => (it.id === item.id ? { ...it, ...merged } : it)));
+    setClientDetail((d) => (d && d.id === item.id ? { ...d, ...merged } : d));
+  };
+
+  // X2: links que llegan desde el CRM — ?crm=<persona> abre el alta precargada (o el cliente si ya
+  // existe) y ?cliente=<id> abre la ficha del cliente. Se resuelven una sola vez y se limpian de la URL.
+  const [linkReq, setLinkReq] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('crm')) return { crm: p.get('crm') };
+    if (p.get('cliente')) return { cliente: p.get('cliente') };
+    return null;
+  });
+  useEffect(() => {
+    if (!linkReq || !clientsLoaded) return;
+    const done = () => {
+      setLinkReq(null);
+      try { window.history.replaceState(null, '', window.location.pathname); } catch { /* sin historial */ }
+    };
+    setTab('clientes');
+    if (linkReq.cliente) {
+      const found = clients.find((c) => String(c.id) === String(linkReq.cliente));
+      if (found) setClientDetail(found);
+      done();
+      return;
+    }
+    getCrmPersonPrefill(linkReq.crm).then((r) => {
+      if (r.ok && r.data) {
+        const existing = r.data.existingId && clients.find((c) => String(c.id) === String(r.data.existingId));
+        if (existing) setClientDetail(existing);
+        else setClientForm({ initial: r.data });
+      }
+      done();
+    });
+  }, [linkReq, clientsLoaded]);
 
   const addTaskList = async (title) => {
     const created = await createResource('tasks/lists', { title });
@@ -549,6 +591,7 @@ function App({ onLogout, session }) {
     }) : null,
     clientForm ? e(ClientForm, {
       existingItems: clients,
+      initial: clientForm.initial || null, // X2: alta precargada desde una consulta del CRM
       onClose: () => setClientForm(null),
       onSave: addClient,
     }) : null,
@@ -557,6 +600,7 @@ function App({ onLogout, session }) {
       onClose: () => setClientDetail(null),
       onSave: (fields) => patchClient(clientDetail.id, fields),
       onDelete: deleteClient,
+      onMatchesSeen: markMatchesSeen,
     }) : null,
     (currentOverdue && !detail && !form && !taskForm && !recepDetail && !recepForm && !clientForm && !clientDetail) ? e(OverdueModal, {
       key: currentOverdue.id,

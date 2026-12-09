@@ -3,7 +3,8 @@ import React from 'react';
 import { CAL } from '@/lib/data';
 import Icons from '../Icons/Icons';
 import * as UI from '../UI/UI';
-import { getPropertyPreview } from '@/services/api';
+import { getPropertyPreview, getClientCrm, searchCrmPeople } from '@/services/api';
+import { moneyOf, formatMoney } from '@/lib/money';
 import './Clientes.css';
 /* Seguimiento de clientes -> cartelera de leads del equipo (tarjetas + buscador + detalle editable) */
 
@@ -47,13 +48,14 @@ import './Clientes.css';
       return {
         text: item.text || '', propertyRef: item.propertyRef || '', propertyPreview: item.propertyPreview || null,
         comment: item.comment || '', visited: !!item.visited,
+        crmId: item.crmId || '', live: item.live || null, ...(item.addedAt ? { addedAt: item.addedAt } : {}),
       };
     }
-    return { text: typeof item === 'string' ? item : '', propertyRef: '', propertyPreview: null, comment: '', visited: false };
+    return { text: typeof item === 'string' ? item : '', propertyRef: '', propertyPreview: null, comment: '', visited: false, crmId: '', live: null };
   }
 
   function toOfferList(v) {
-    if (Array.isArray(v)) return v.map(normalizeOffer).filter((o) => o.text || o.propertyRef);
+    if (Array.isArray(v)) return v.map(normalizeOffer).filter((o) => o.text || o.propertyRef || o.crmId);
     if (typeof v === 'string' && v.trim()) return [normalizeOffer(v.trim())];
     return [];
   }
@@ -152,6 +154,220 @@ import './Clientes.css';
     );
   }
 
+  // ================= A2: fichas vivas, presupuesto numérico, búsqueda guardada y coincidencias =================
+  const STATUS_LABEL = { disponible: 'Disponible', reservada: 'Reservada', vendida: 'Vendida', alquilado: 'Alquilada', en_tasacion: 'En tasación', no_disponible: 'No disponible' };
+  const OPERACIONES = ['Venta', 'Alquiler', 'Alquiler temporal'];
+
+  function budgetText(item) {
+    if (item.presupuestoMonto) return formatMoney(item.presupuestoMonto, item.presupuestoMoneda || 'USD');
+    return item.presupuesto || '';
+  }
+  function offerLabel(o) { return (o.live && o.live.title) || o.text; }
+  function priceText(card) {
+    return card.price ? formatMoney(card.price, card.currency === 'ARS' ? 'ARS' : 'USD') : 'Consultar precio';
+  }
+
+  // Tipos y zonas salen de las propiedades del CRM (las mismas que se eligen en eventos)
+  function crmOptions() {
+    const tipos = new Set(); const zonas = new Set();
+    (C.PROPERTIES || []).forEach((p) => {
+      const t = String(p.kind || '').split(' · ')[0].trim();
+      const z = String(p.loc || '').split(' · ')[0].trim();
+      if (t && t !== 'Propiedad') tipos.add(t);
+      if (z && !z.startsWith('#')) zonas.add(z);
+    });
+    const sort = (s) => [...s].sort((a, b) => a.localeCompare(b, 'es'));
+    return {
+      tipos: tipos.size ? sort(tipos) : ['Casa', 'Departamento', 'PH', 'Terreno', 'Local'],
+      zonas: zonas.size ? sort(zonas) : ['Mar Azul', 'Mar de las Pampas', 'Las Gaviotas', 'Villa Gesell', 'Colonia Marina'],
+    };
+  }
+  function searchSummary(b) {
+    if (!b) return '';
+    return [
+      b.operacion,
+      (b.tipos || []).join(', '),
+      (b.zonas || []).join(', '),
+      b.dormitorios ? `${b.dormitorios}+ dorm.` : '',
+    ].filter(Boolean).join(' · ');
+  }
+  const hasSearch = (b) => !!(b && (b.operacion || (b.tipos || []).length || (b.zonas || []).length || b.dormitorios));
+
+  // Mini ficha con foto, precio y estado de hoy (se leen del CRM cada vez que se abre la Agenda)
+  function LiveCard({ card, isNew, children }) {
+    if (!card) return null;
+    const stop = (ev) => ev.stopPropagation();
+    return e('div', { className: 'live-card' + (isNew ? ' is-new' : ''), onClick: stop, onMouseDown: stop },
+      e('a', { className: 'lc-img', href: card.url, target: '_blank', rel: 'noreferrer', title: 'Ver en la web' },
+        card.image ? e('img', { src: card.image, alt: '', loading: 'lazy' }) : e(I.Building, { width: 20, height: 20 })),
+      e('div', { className: 'lc-body' },
+        e('a', { className: 'lc-title', href: card.crmUrl, target: '_blank', rel: 'noreferrer', title: 'Abrir la ficha en el CRM' }, card.title),
+        e('span', { className: 'lc-sub' }, [card.type, card.zone, card.bedrooms ? `${card.bedrooms} dorm.` : '', `#${card.id}`].filter(Boolean).join(' · ')),
+        e('div', { className: 'lc-row' },
+          e('span', { className: 'lc-price' }, priceText(card)),
+          e('span', { className: 'lc-status ' + (card.status || '') }, STATUS_LABEL[card.status] || card.status || '—'),
+          isNew ? e('span', { className: 'lc-new' }, 'Nueva') : null),
+        children || null),
+    );
+  }
+
+  // Avisos en la tarjeta: coincidencias nuevas para ofrecer y consultas de la misma persona en el CRM
+  function ClientBadges({ item }) {
+    const out = [];
+    if (item.newMatchCount) {
+      out.push(e('span', { key: 'm', className: 'cl-badge new', title: 'Entraron al CRM y coinciden con lo que busca' },
+        `🔔 ${item.newMatchCount} nueva${item.newMatchCount === 1 ? '' : 's'} para ofrecer`));
+    } else if (item.matchCount) {
+      out.push(e('span', { key: 'm', className: 'cl-badge', title: 'Propiedades del CRM que coinciden con lo que busca' }, `🏡 ${item.matchCount} coinciden`));
+    }
+    if (item.crm && item.crm.count) {
+      out.push(e('span', { key: 'c', className: 'cl-badge crm', title: 'Consultas de esta misma persona en el CRM' },
+        `CRM · ${item.crm.count} consulta${item.crm.count === 1 ? '' : 's'}`));
+    }
+    return out.length ? e('div', { className: 'cl-badges' }, out) : null;
+  }
+
+  // Presupuesto: número + moneda. El texto viejo se sigue viendo hasta que se cargue como número.
+  function BudgetField({ item, onSave }) {
+    const legacy = !item.presupuestoMonto && item.presupuesto ? moneyOf(null, null, item.presupuesto) : null;
+    const [editing, setEditing] = useState(false);
+    const [amount, setAmount] = useState('');
+    const [currency, setCurrency] = useState('USD');
+    function start() {
+      const base = item.presupuestoMonto ? { amount: item.presupuestoMonto, currency: item.presupuestoMoneda || 'USD' } : (legacy && !legacy.suspicious ? legacy : null);
+      setAmount(base ? String(base.amount) : '');
+      setCurrency(base?.currency || 'USD');
+      setEditing(true);
+    }
+    function commit() {
+      const n = Number(String(amount).replace(/\D/g, ''));
+      if (!String(amount).trim()) { onSave({ presupuestoMonto: null, presupuestoMoneda: '', presupuesto: '' }); setEditing(false); return; }
+      if (!n) return;
+      onSave({ presupuestoMonto: n, presupuestoMoneda: currency, presupuesto: formatMoney(n, currency) });
+      setEditing(false);
+    }
+    const shown = budgetText(item);
+    return e('div', { className: 'detail-chip cd-chip full cl-budget-chip' },
+      e('span', { className: 'dc-ico' }, e(I.Coins, { width: 15, height: 15 })),
+      e('div', { className: 'dc-text' },
+        e('div', { className: 'dc-label' }, 'Presupuesto (hasta)'),
+        editing
+          ? e('div', { className: 'cl-money-edit' },
+              e('select', { value: currency, onChange: (ev) => setCurrency(ev.target.value) },
+                e('option', { value: 'USD' }, 'USD'), e('option', { value: 'ARS' }, '$')),
+              e('input', {
+                autoFocus: true, inputMode: 'numeric', value: amount, placeholder: 'Ej. 120000',
+                onChange: (ev) => setAmount(ev.target.value.replace(/[^\d.]/g, '')),
+                onKeyDown: (ev) => { if (ev.key === 'Enter') commit(); if (ev.key === 'Escape') setEditing(false); },
+              }),
+              e('button', { type: 'button', className: 'cd-list-ok', title: 'Guardar', onClick: commit }, e(I.Check, { width: 13, height: 13 })))
+          : e('div', { className: 'dc-val', onClick: start, title: 'Tocá para editar' }, shown || e('span', { className: 'dc-empty' }, 'Cargar presupuesto')),
+        !editing && legacy ? e('div', { className: 'cl-hint' },
+          legacy.suspicious ? `⚠️ Revisar: ${legacy.reason}. ` : '', 'Tocalo para cargarlo como número y que sirva para las coincidencias.') : null,
+      ),
+    );
+  }
+
+  // Búsqueda guardada: con ella se avisa cuando entra al CRM una propiedad que coincide
+  function SearchField({ value, onSave }) {
+    const b = value || {};
+    const [editing, setEditing] = useState(false);
+    const [f, setF] = useState(b);
+    const opts = useMemo(crmOptions, [editing]);
+    function start() { setF({ operacion: b.operacion || '', tipos: b.tipos || [], zonas: b.zonas || [], dormitorios: b.dormitorios || null }); setEditing(true); }
+    const toggle = (k, v) => setF((o) => ({ ...o, [k]: (o[k] || []).includes(v) ? o[k].filter((x) => x !== v) : [...(o[k] || []), v] }));
+    function save() { onSave({ busqueda: { operacion: f.operacion || '', tipos: f.tipos || [], zonas: f.zonas || [], dormitorios: f.dormitorios ? Number(f.dormitorios) : null } }); setEditing(false); }
+    return e('div', { className: 'detail-chip cd-chip full cl-search-chip' },
+      e('span', { className: 'dc-ico' }, '🎯'),
+      e('div', { className: 'dc-text' },
+        e('div', { className: 'dc-label' }, 'Búsqueda guardada'),
+        !editing
+          ? e('div', { className: 'dc-val', onClick: start, title: 'Tocá para editar' },
+              hasSearch(b) ? searchSummary(b) : e('span', { className: 'dc-empty' }, 'Elegí operación, tipo y zona para que te avisemos cuando entre algo'))
+          : e('div', { className: 'cl-search-edit' },
+              e('div', { className: 'cl-se-row' },
+                e('label', null, 'Operación'),
+                e('div', { className: 'cl-chips' },
+                  ['', ...OPERACIONES].map((op) => e('button', {
+                    type: 'button', key: op || 'any', className: 'cl-chip' + ((f.operacion || '') === op ? ' on' : ''),
+                    onClick: () => setF((o) => ({ ...o, operacion: op })),
+                  }, op || 'Cualquiera')))),
+              e('div', { className: 'cl-se-row' },
+                e('label', null, 'Tipo'),
+                e('div', { className: 'cl-chips' }, opts.tipos.map((t) => e('button', {
+                  type: 'button', key: t, className: 'cl-chip' + ((f.tipos || []).includes(t) ? ' on' : ''), onClick: () => toggle('tipos', t),
+                }, t)))),
+              e('div', { className: 'cl-se-row' },
+                e('label', null, 'Zona'),
+                e('div', { className: 'cl-chips' }, opts.zonas.map((z) => e('button', {
+                  type: 'button', key: z, className: 'cl-chip' + ((f.zonas || []).includes(z) ? ' on' : ''), onClick: () => toggle('zonas', z),
+                }, z)))),
+              e('div', { className: 'cl-se-row' },
+                e('label', null, 'Dormitorios (mín.)'),
+                e('div', { className: 'cl-chips' }, [null, 1, 2, 3, 4].map((n) => e('button', {
+                  type: 'button', key: String(n), className: 'cl-chip' + ((f.dormitorios || null) === n ? ' on' : ''),
+                  onClick: () => setF((o) => ({ ...o, dormitorios: n })),
+                }, n ? `${n}+` : 'Cualquiera')))),
+              e('div', { className: 'cl-hint' }, 'El presupuesto de arriba se usa como tope.'),
+              e('div', { className: 'offer-editor-actions' },
+                e('button', { type: 'button', className: 'btn ghost sm', onClick: () => setEditing(false) }, 'Cancelar'),
+                e('button', { type: 'button', className: 'btn primary sm', onClick: save }, e(I.Check, { width: 13, height: 13 }), 'Guardar búsqueda'))),
+      ),
+    );
+  }
+
+  // Coincidencias: lo que hay hoy en el CRM y entra en su búsqueda (sin lo ya ofrecido)
+  function MatchesSection({ item, onOffer, onSeen }) {
+    if (!hasSearch(item.busqueda)) return null;
+    const list = item.matches || [];
+    return e('div', { className: 'cl-section' },
+      e('div', { className: 'cl-section-head' },
+        e('span', { className: 'cl-section-title' }, `🏡 Coinciden en el CRM (${item.matchCount || 0})`),
+        item.newMatchCount ? e('button', { type: 'button', className: 'btn ghost sm', onClick: onSeen }, e(I.Check, { width: 13, height: 13 }), 'Listo, las vi') : null),
+      list.length
+        ? e('div', { className: 'cl-live-list' }, list.map((p) => e(LiveCard, { key: p.id, card: p, isNew: p.isNew },
+            e('button', { type: 'button', className: 'lc-offer', onClick: () => onOffer(p) }, e(I.Plus, { width: 12, height: 12 }), 'Ofrecer'))))
+        : e('div', { className: 'cl-hint' }, 'Hoy no hay propiedades disponibles que coincidan. Cuando entre una, aparece acá y en la tarjeta.'),
+      (item.matchCount || 0) > list.length ? e('div', { className: 'cl-hint' }, `y ${item.matchCount - list.length} más: afiná la búsqueda para ver las mejores.`) : null,
+    );
+  }
+
+  // ================= X2: la misma persona en el CRM =================
+  const SOURCE_LABEL = { mercadolibre: 'MercadoLibre', zonaprop: 'ZonaProp', web: 'Web', whatsapp: 'WhatsApp', instagram: 'Instagram', argenprop: 'Argenprop', manual: 'Cargada a mano', email: 'Email', tokko: 'Tokko' };
+  const fmtShort = (d) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : x.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' }); };
+  function CrmSection({ item }) {
+    const [state, setState] = useState({ loading: true, data: null });
+    const keyInfo = `${item.id}|${item.telefono || ''}|${item.email || ''}`;
+    useEffect(() => {
+      let alive = true;
+      setState({ loading: true, data: null });
+      getClientCrm(item.id).then((r) => { if (alive) setState({ loading: false, data: r.ok ? r.data : null }); });
+      return () => { alive = false; };
+    }, [keyInfo]);
+    const d = state.data;
+    return e('div', { className: 'cl-section crm' },
+      e('div', { className: 'cl-section-head' },
+        e('span', { className: 'cl-section-title' }, d && d.count ? `En el CRM · ${d.count} consulta${d.count === 1 ? '' : 's'}` : 'En el CRM'),
+        d && d.url ? e('a', { className: 'btn ghost sm', href: d.url, target: '_blank', rel: 'noreferrer' }, e(I.ExternalLink, { width: 13, height: 13 }), 'Abrir en el CRM') : null),
+      state.loading ? e('div', { className: 'cl-hint' }, 'Buscando sus consultas en el CRM…')
+        : !d || !d.items || !d.items.length
+          ? e('div', { className: 'cl-hint' }, (d && d.message) || 'No tiene consultas en el CRM con este teléfono o email.')
+          : e('div', { className: 'cl-crm-list' },
+              d.assignedTo ? e('div', { className: 'cl-hint' }, `En el CRM la atiende ${d.assignedTo}.`) : null,
+              d.items.slice(0, 8).map((t, i) => e('div', { key: i, className: 'cl-crm-item ' + t.kind },
+                e('span', { className: 'cl-crm-ico' }, t.kind === 'lead' ? '📩' : t.kind === 'note' ? '📝' : '📞'),
+                e('div', { className: 'cl-crm-body' },
+                  e('div', { className: 'cl-crm-top' },
+                    e('b', null, t.kind === 'lead' ? `Consulta${t.source ? ' por ' + (SOURCE_LABEL[t.source] || t.source) : ''}` : t.kind === 'note' ? `Nota${t.user ? ' de ' + t.user : ''}` : `Contacto${t.user ? ' de ' + t.user : ''}${t.channel ? ' por ' + t.channel : ''}`),
+                    e('span', null, fmtShort(t.at))),
+                  t.propertyId ? e('a', { className: 'cl-crm-prop', href: `https://crm.silviafernandezpropiedades.com.ar/propiedades/${t.propertyId}`, target: '_blank', rel: 'noreferrer' },
+                    t.propertyTitle || `Propiedad #${t.propertyId}`) : null,
+                  t.text ? e('div', { className: 'cl-crm-text' }, t.text) : null,
+                ))),
+            ),
+    );
+  }
+
   // ---------- Tarjeta ----------
   function ClientCard({ item, index, onOpen, onDelete, onColor, onEmoji }) {
     // Si el id guardado ya no está en el roster vivo (cambió de ids con el tiempo),
@@ -185,19 +401,24 @@ import './Clientes.css';
           e('h3', { className: 'cl-name' }, item.cliente || 'Sin nombre'),
           e('div', { className: 'cl-meta-row' },
             item.fecha ? e('span', { className: 'cl-date' }, e(I.Calendar, { width: 11, height: 11 }), fmtFecha(item.fecha)) : null,
-            item.presupuesto ? e('span', { className: 'cl-budget' }, '💰', item.presupuesto) : null,
+            budgetText(item) ? e('span', { className: 'cl-budget' }, '💰', budgetText(item)) : null,
           ),
         ),
       ),
+      e(ClientBadges, { item }),
       e('div', { className: 'cl-body' },
-        item.busca ? e('div', { className: 'cl-line' }, e('span', { className: 'cl-line-ico' }, '🔍'), e('span', { className: 'cl-line-txt' }, item.busca)) : null,
+        item.busca ? e('div', { className: 'cl-line' }, e('span', { className: 'cl-line-ico' }, '🔍'), e('span', { className: 'cl-line-txt clamp' }, item.busca)) : null,
         ofrecidos.length
           ? e('div', { className: 'cl-offer-list' },
-              ofrecidos.slice(0, 3).map((o, i) => e('div', { className: 'cl-line', key: i }, e('span', { className: 'cl-line-ico' }, '🏠'), e('span', { className: 'cl-line-txt' }, o.text))),
+              ofrecidos.slice(0, 3).map((o, i) => e('div', { className: 'cl-line', key: i },
+                e('span', { className: 'cl-line-ico' }, o.visited ? '✅' : '🏠'),
+                e('span', { className: 'cl-line-txt' }, offerLabel(o),
+                  o.live && o.live.status && o.live.status !== 'disponible'
+                    ? e('span', { className: 'lc-status sm ' + o.live.status }, STATUS_LABEL[o.live.status] || o.live.status) : null))),
               ofrecidos.length > 3 ? e('div', { className: 'cl-line cl-more' }, `+${ofrecidos.length - 3} más`) : null,
             )
           : null,
-        (!item.busca && !item.presupuesto && !ofrecidos.length) ? e('div', { className: 'cl-line cl-line-empty' }, 'Sin detalles todavía… (click para completar)') : null,
+        (!item.busca && !budgetText(item) && !ofrecidos.length) ? e('div', { className: 'cl-line cl-line-empty' }, 'Sin detalles todavía… (click para completar)') : null,
       ),
       e('div', { className: 'cl-foot' },
         ag ? e('span', { className: 'cl-agent', title: ag.name }, e(Avatar, { agent: ag, size: 24 }), e('span', null, ag.name)) : e('span', { className: 'cl-agent-none' }, 'Sin agente'),
@@ -229,7 +450,7 @@ import './Clientes.css';
     const tel = item.telefono ? 'tel:' + item.telefono.replace(/\s/g, '') : null;
     const mail = item.email ? 'mailto:' + item.email : null;
     const ofrecidos = toOfferList(item.ofreci);
-    const resumen = item.busca || (ofrecidos.length ? '🏠 ' + ofrecidos[0].text : '');
+    const resumen = item.busca || (ofrecidos.length ? '🏠 ' + offerLabel(ofrecidos[0]) : '');
 
     return e('div', {
       className: 'cl-row',
@@ -240,10 +461,11 @@ import './Clientes.css';
       e('div', { className: 'cl-row-main' },
         e('span', { className: 'cl-row-name' }, item.cliente || 'Sin nombre'),
         resumen ? e('span', { className: 'cl-row-sub' }, resumen) : null,
+        e(ClientBadges, { item }),
       ),
       e('div', { className: 'cl-row-meta' },
         item.fecha ? e('span', { className: 'cl-date' }, e(I.Calendar, { width: 11, height: 11 }), fmtFecha(item.fecha)) : null,
-        item.presupuesto ? e('span', { className: 'cl-budget' }, '💰', item.presupuesto) : null,
+        budgetText(item) ? e('span', { className: 'cl-budget' }, '💰', budgetText(item)) : null,
       ),
       ag ? e('span', { className: 'cl-agent cl-row-agent', title: ag.name }, e(Avatar, { agent: ag, size: 22 }), e('span', null, ag.name)) : e('span', { className: 'cl-agent-none cl-row-agent' }, 'Sin agente'),
       e('div', { className: 'cl-contact cl-row-contact', onClick: (ev) => ev.stopPropagation() },
@@ -288,7 +510,7 @@ import './Clientes.css';
       return (allItems || []).filter((it) => {
         if (agentFilter && agentFilter !== '__all' && it.agentId !== agentFilter) return false;
         if (q) {
-          const hay = [it.cliente, it.telefono, it.email, it.busca, it.presupuesto, ...toOfferList(it.ofreci).map((o) => o.text)].filter(Boolean).join(' ').toLowerCase();
+          const hay = [it.cliente, it.telefono, it.email, it.busca, budgetText(it), searchSummary(it.busqueda), ...toOfferList(it.ofreci).map(offerLabel)].filter(Boolean).join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -336,7 +558,8 @@ import './Clientes.css';
       }
       if (!text && !ref) { onRemove(); return; }
       if (text !== value.text || ref !== value.propertyRef) {
-        onChange({ ...value, text, propertyRef: ref, propertyPreview: ref === value.propertyRef ? value.propertyPreview : null });
+        const same = ref === value.propertyRef;
+        onChange({ ...value, text, propertyRef: ref, propertyPreview: same ? value.propertyPreview : null, crmId: same ? value.crmId : '', live: same ? value.live : null });
       }
     }
     function cancel() { setVal({ text: value.text, ref: value.propertyRef }); setEditing(false); }
@@ -371,7 +594,9 @@ import './Clientes.css';
             )
           : e('span', { className: 'cd-list-text', onClick: () => setEditing(true) }, value.text),
         loading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
-        shown ? e(PropertyPreviewCard, { preview: shown, compact: true }) : null,
+        // A2: si es del CRM, ficha viva (foto, precio y estado de hoy); si no, la vista previa del link
+        !editing && value.live ? e(LiveCard, { card: value.live })
+          : shown ? e(PropertyPreviewCard, { preview: shown, compact: true }) : null,
         editingComment
           ? e('input', {
               className: 'cd-list-comment-input', autoFocus: true, value: commentVal,
@@ -391,10 +616,40 @@ import './Clientes.css';
     );
   }
 
+  // A2: buscador de propiedades del CRM para «¿Qué le ofrecí?» (en vez de pegar links)
+  function crmOffer(p) {
+    return { text: p.name || p.title, propertyRef: String(p.id), crmId: String(p.id), propertyPreview: null, comment: '', visited: false, addedAt: new Date().toISOString() };
+  }
+  function CrmPropertySearch({ onPick, onCancel, exclude }) {
+    const [q, setQ] = useState('');
+    const list = useMemo(() => {
+      const t = q.trim().toLowerCase();
+      if (t.length < 2) return [];
+      return (C.PROPERTIES || [])
+        .filter((p) => !(exclude || []).includes(String(p.id)) && `${p.name} ${p.loc} ${p.kind} ${p.id}`.toLowerCase().includes(t))
+        .slice(0, 8);
+    }, [q]);
+    return e('div', { className: 'offer-editor' },
+      e('input', {
+        autoFocus: true, value: q,
+        placeholder: (C.PROPERTIES || []).length ? 'Buscá en el CRM por dirección, zona o ID…' : 'Cargando propiedades del CRM…',
+        onChange: (ev) => setQ(ev.target.value),
+        onKeyDown: (ev) => { if (ev.key === 'Escape') onCancel(); if (ev.key === 'Enter' && list[0]) { ev.preventDefault(); onPick(list[0]); } },
+      }),
+      list.length
+        ? e('div', { className: 'crm-pick-list' }, list.map((p) => e('button', { type: 'button', key: p.id, className: 'crm-pick', onClick: () => onPick(p) },
+            e('b', null, p.name), e('span', null, `${p.kind} · ${p.loc}`))))
+        : q.trim().length >= 2 ? e('div', { className: 'offer-editor-hint' }, 'No hay propiedades del CRM con ese texto.') : null,
+      e('div', { className: 'offer-editor-actions' },
+        e('button', { type: 'button', className: 'btn ghost sm', onClick: onCancel }, 'Cancelar')),
+    );
+  }
+
   // ---------- Lista de propiedades ofrecidas (dentro del modal de detalle) ----------
   function OfferedListField({ value, onSave }) {
     const items = toOfferList(value);
     const [adding, setAdding] = useState(false);
+    const [pickingCrm, setPickingCrm] = useState(false);
     const [draft, setDraft] = useState({ text: '', ref: '' });
     const { preview: draftPreview, loading: draftLoading } = usePropertyPreview(draft.ref, adding);
 
@@ -420,10 +675,22 @@ import './Clientes.css';
       onSave([...items, { text, propertyRef: ref, propertyPreview: null }]);
     }
 
+    const offeredIds = items.map((o) => o.crmId).filter(Boolean);
     return e('div', { className: 'detail-chip cd-chip cd-list-chip full' },
       e('span', { className: 'dc-ico' }, '🏠'),
       e('div', { className: 'dc-text' },
         e('div', { className: 'dc-label' }, '¿Qué le ofrecí?'),
+        pickingCrm
+          ? e(CrmPropertySearch, {
+              exclude: offeredIds,
+              onCancel: () => setPickingCrm(false),
+              onPick: (p) => { setPickingCrm(false); onSave([...items, crmOffer(p)]); },
+            })
+          : !adding
+            ? e('div', { className: 'offer-add-row' },
+                e('button', { type: 'button', className: 'offer-add-trigger', onClick: () => setPickingCrm(true) }, e(I.Building, { width: 14, height: 14 }), 'Elegir del CRM'),
+                e('button', { type: 'button', className: 'offer-add-trigger ghost', onClick: () => setAdding(true) }, e(I.Plus, { width: 14, height: 14 }), 'Link o nota'))
+            : null,
         adding
           ? e('div', { className: 'offer-editor' },
               e('input', {
@@ -439,7 +706,7 @@ import './Clientes.css';
                 e('button', { type: 'button', className: 'btn primary sm', onClick: addDraft }, e(I.Check, { width: 13, height: 13 }), 'Agregar'),
               ),
             )
-          : e('button', { type: 'button', className: 'offer-add-trigger', onClick: () => setAdding(true) }, e(I.Plus, { width: 14, height: 14 }), 'Agregar propiedad ofrecida'),
+          : null,
         items.length
           ? e('div', { className: 'cd-list' },
               items.map((it, i) => e(OfferedListItem, { key: i, value: it, onChange: (v) => updateAt(i, v), onRemove: () => removeAt(i) })))
@@ -449,7 +716,7 @@ import './Clientes.css';
   }
 
   // ---------- Modal de detalle (lectura linda + edición inline por campo) ----------
-  function ClientDetail({ item, onClose, onSave, onDelete }) {
+  function ClientDetail({ item, onClose, onSave, onDelete, onMatchesSeen }) {
     if (!item) return null;
     const ag = C.agentById(item.agentId) || C.agentFallback(item.agentName);
     const accent = item.color || '#15784f';
@@ -515,12 +782,16 @@ import './Clientes.css';
           }),
           clientLinkLoading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
           clientLinkPreview ? e(PropertyPreviewCard, { preview: clientLinkPreview }) : null,
-          e(EditableField, {
-            label: 'Presupuesto', value: item.presupuesto, full: true,
-            icon: e(I.Coins, { width: 15, height: 15 }), placeholder: 'Ej. USD 120.000',
-            onSave: (v) => onSave({ presupuesto: v }),
+          e(BudgetField, { item, onSave }),
+          e(SearchField, { value: item.busqueda, onSave }),
+          e(MatchesSection, {
+            item,
+            onOffer: (p) => onSave({ ofreci: [...toOfferList(item.ofreci), crmOffer(p)] }),
+            onSeen: () => onMatchesSeen && onMatchesSeen(item),
           }),
           e(OfferedListField, { value: item.ofreci, onSave: (v) => onSave({ ofreci: v }) }),
+          // X2: lo que esta misma persona consultó y lo que anotaron en el CRM
+          e(CrmSection, { item }),
         ),
         e('div', { className: 'detail-actions' },
           e('button', { className: 'btn ghost danger', onClick: () => { onDelete(item); onClose(); } }, e(I.Trash, { width: 16, height: 16 }), 'Eliminar'),
@@ -587,24 +858,67 @@ import './Clientes.css';
   }
 
   // ---------- Formulario de alta ----------
-  function ClientForm({ onClose, onSave, existingItems }) {
-    const [f, setF] = useState({
+  // X2: traer a una persona que ya consultó en el CRM (mismo contacto en los dos lados)
+  function CrmPersonSearch({ onPick }) {
+    const [q, setQ] = useState('');
+    const [res, setRes] = useState({ loading: false, list: [] });
+    useEffect(() => {
+      const t = q.trim();
+      if (t.length < 3) { setRes({ loading: false, list: [] }); return undefined; }
+      let alive = true;
+      setRes((r) => ({ ...r, loading: true }));
+      const timer = setTimeout(() => {
+        searchCrmPeople(t).then((r) => { if (alive) setRes({ loading: false, list: r.ok ? (r.data || []) : [] }); });
+      }, 350);
+      return () => { alive = false; clearTimeout(timer); };
+    }, [q]);
+    return e('div', { className: 'crm-person-search' },
+      e('input', { value: q, placeholder: '¿Vino por una consulta del CRM? Buscala por nombre o teléfono', onChange: (ev) => setQ(ev.target.value) }),
+      res.loading ? e('div', { className: 'offer-editor-hint' }, 'Buscando en el CRM…') : null,
+      res.list.length
+        ? e('div', { className: 'crm-pick-list' }, res.list.map((p) => e('button', { type: 'button', key: p.key, className: 'crm-pick', onClick: () => { setQ(''); onPick(p); } },
+            e('b', null, p.name || p.phone || p.email),
+            e('span', null, [p.phone, p.email, `${p.count} consulta${p.count === 1 ? '' : 's'}`, p.lastTitle].filter(Boolean).join(' · ')))))
+        : null,
+    );
+  }
+
+  function ClientForm({ onClose, onSave, existingItems, initial }) {
+    const [f, setF] = useState(() => ({
       agentId: C.AGENTS[0].id,
       fecha: C.ymd(C.TODAY),
-      cliente: '',
-      telefono: '',
-      email: '',
-      busca: '',
+      cliente: initial?.name || '',
+      telefono: initial?.phone || '',
+      email: initial?.email || '',
+      busca: initial?.busca || '',
       linkCliente: '',
-      presupuesto: '',
+      presupuestoMonto: '',
+      presupuestoMoneda: 'USD',
+      operacion: '',
+      zona: '',
+      crmKey: initial?.key || '',
+      // Lo que consultó queda en «¿Qué busca?»; «¿Qué le ofrecí?» arranca vacío (es lo que ofrece el asesor)
       ofreci: [],
-    });
+    }));
     const set = (k) => (ev) => setF((o) => ({ ...o, [k]: ev.target.value }));
+    const opts = useMemo(crmOptions, []);
+
+    function pickPerson(p) {
+      setF((o) => ({
+        ...o,
+        cliente: o.cliente || p.name || '',
+        telefono: o.telefono || p.phone || '',
+        email: o.email || p.email || '',
+        busca: o.busca || (p.lastTitle ? `Consultó en el CRM por: ${p.lastTitle}` : ''),
+        crmKey: p.key,
+      }));
+    }
 
     function save() {
       if (!f.cliente.trim()) return;
       const dup = findDuplicateClient(existingItems, { name: f.cliente, phone: f.telefono });
       if (dup && !window.confirm(`Ya hay un cliente cargado con ese apellido o teléfono ("${dup.cliente || 'sin nombre'}"). ¿Agregar igual?`)) return;
+      const monto = f.presupuestoMonto ? Number(f.presupuestoMonto) : null;
       onSave({
         agentId: f.agentId,
         agentName: C.agentById(f.agentId)?.name || '',
@@ -614,7 +928,11 @@ import './Clientes.css';
         email: f.email.trim(),
         busca: f.busca.trim(),
         linkCliente: f.linkCliente.trim(),
-        presupuesto: f.presupuesto.trim(),
+        presupuesto: monto ? formatMoney(monto, f.presupuestoMoneda) : '',
+        presupuestoMonto: monto,
+        presupuestoMoneda: monto ? f.presupuestoMoneda : '',
+        busqueda: { operacion: f.operacion, tipos: [], zonas: f.zona ? [f.zona] : [], dormitorios: null },
+        crmKey: f.crmKey,
         ofreci: f.ofreci,
       });
     }
@@ -626,6 +944,10 @@ import './Clientes.css';
           e('button', { className: 'detail-x dark', onClick: onClose }, e(I.Close, { width: 18, height: 18 })),
         ),
         e('div', { className: 'form-body' },
+          f.crmKey
+            ? e('div', { className: 'crm-linked' }, e(I.Check, { width: 13, height: 13 }), 'Viene de una consulta del CRM: sus consultas y notas se van a ver en su ficha.',
+                e('button', { type: 'button', className: 'crm-unlink', onClick: () => setF((o) => ({ ...o, crmKey: '' })) }, 'Quitar'))
+            : e(CrmPersonSearch, { onPick: pickPerson }),
           e('div', { className: 'fg-row' },
             e('div', { className: 'fg' }, e('label', null, 'Agente'),
               e('select', { value: f.agentId, onChange: set('agentId') },
@@ -645,8 +967,23 @@ import './Clientes.css';
             e('textarea', { value: f.busca, rows: 2, placeholder: 'Ej. depto 2 amb en el centro, hasta USD 80.000', onChange: set('busca') })),
           e('div', { className: 'fg' }, e('label', null, 'Link que nos mandó'),
             e('input', { value: f.linkCliente, placeholder: 'Link de una propiedad que le interesó', onChange: set('linkCliente') })),
-          e('div', { className: 'fg' }, e('label', null, 'Presupuesto'),
-            e('input', { value: f.presupuesto, placeholder: 'Ej. USD 120.000', onChange: set('presupuesto') })),
+          e('div', { className: 'fg' }, e('label', null, 'Presupuesto (hasta)'),
+            e('div', { className: 'cl-money-edit' },
+              e('select', { value: f.presupuestoMoneda, onChange: set('presupuestoMoneda') },
+                e('option', { value: 'USD' }, 'USD'), e('option', { value: 'ARS' }, '$')),
+              e('input', {
+                value: f.presupuestoMonto, inputMode: 'numeric', placeholder: 'Ej. 120000',
+                onChange: (ev) => setF((o) => ({ ...o, presupuestoMonto: ev.target.value.replace(/\D/g, '') })),
+              })),
+            f.presupuestoMonto ? e('span', { className: 'rf-value-preview' }, formatMoney(Number(f.presupuestoMonto), f.presupuestoMoneda)) : null),
+          // A2: búsqueda guardada básica (en la ficha se afina con tipo y dormitorios)
+          e('div', { className: 'fg-row' },
+            e('div', { className: 'fg' }, e('label', null, 'Operación'),
+              e('select', { value: f.operacion, onChange: set('operacion') },
+                e('option', { value: '' }, 'Cualquiera'), OPERACIONES.map((op) => e('option', { key: op, value: op }, op)))),
+            e('div', { className: 'fg' }, e('label', null, 'Zona'),
+              e('select', { value: f.zona, onChange: set('zona') },
+                e('option', { value: '' }, 'Cualquiera'), opts.zonas.map((z) => e('option', { key: z, value: z }, z))))),
           e('div', { className: 'fg' }, e('label', null, '¿Qué le ofrecí?'),
             e(OfferFormRows, { value: f.ofreci, onChange: (list) => setF((o) => ({ ...o, ofreci: list })) })),
         ),
