@@ -119,7 +119,12 @@
   }
 
   // ---------- Propiedades (se cargan desde la app) ----------
+  // X3: son las del CRM ({ id, name, kind, loc, status }), vía GET /properties/crm
   const PROPERTIES = [];
+  function setProperties(list) {
+    PROPERTIES.length = 0;
+    PROPERTIES.push(...(list || []).map((p) => ({ ...p, id: String(p.id) })));
+  }
 
   // ---------- Eventos (se cargan desde el backend) ----------
   const EVENTS = [];
@@ -199,7 +204,8 @@
     MONTHS, MONTHS_SHORT, DAYS, DAYS_SHORT,
     parse, startOfDay, addDays, addMonths, startOfMonth, startOfWeek,
     isSameDay, isSameMonth, dayDiff, ymd, fmtTime, fmtMonthYear, minutesOfDay, nights, eventDateLine, eventDueState,
-    propById: (id) => PROPERTIES.find(p => p.id === id) || null,
+    propById: (id) => (id == null || id === '' ? null : PROPERTIES.find(p => p.id === String(id)) || null),
+    setProperties,
     agentById: (id) => AGENTS.find(a => a.id === id) || null,
     // Respaldo para cuando el id guardado ya no está en el roster vivo (p.ej. quedó
     // apuntando a la semilla vieja "a1".."a9" antes de que existiera el roster real):

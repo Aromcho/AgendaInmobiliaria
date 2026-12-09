@@ -185,6 +185,35 @@ import './Modals.css';
     );
   }
 
+  // X3: buscador de propiedades del CRM (dirección, zona o ID) en vez de escribir la propiedad a mano
+  const propLabel = (p) => `${p.name} · ${p.loc}`;
+  function PropertyPicker({ value, onChange }) {
+    const current = C.propById(value);
+    const [text, setText] = useState(current ? propLabel(current) : "");
+    const listId = "crm-props-" + useRef(Math.random().toString(36).slice(2)).current;
+    const match = (t) => {
+      const id = (t.match(/#(\d+)\s*$/) || [])[1];
+      return id ? C.propById(id) : C.PROPERTIES.find((p) => propLabel(p) === t) || null;
+    };
+    const typed = text.trim();
+    const chosen = typed ? match(typed) : null;
+    return e("div", { className: "prop-picker" },
+      e("input", {
+        list: listId, value: text, autoComplete: "off",
+        placeholder: C.PROPERTIES.length ? "Buscá por dirección, zona o ID…" : "Cargando propiedades del CRM…",
+        onChange: (ev) => {
+          const t = ev.target.value;
+          setText(t);
+          const p = t.trim() ? match(t.trim()) : null;
+          onChange(p ? p.id : "");
+        },
+      }),
+      e("datalist", { id: listId }, C.PROPERTIES.map((p) => e("option", { key: p.id, value: propLabel(p) }, p.kind))),
+      typed && !chosen ? e("span", { className: "prop-picker-hint" }, "Elegí una propiedad de la lista") : null,
+      chosen ? e("span", { className: "prop-picker-ok" }, chosen.kind) : null,
+    );
+  }
+
   function EventForm({ initial, onClose, onSave }) {
     const isEdit = !!initial.id;
     const [f, setF] = useState(() => {
@@ -259,10 +288,7 @@ import './Modals.css';
           e("div", { className: "fg-row" },
             e("div", { className: "fg" },
               e("label", null, "Propiedad"),
-              e("select", { value: f.propertyId, onChange: set("propertyId") },
-                e("option", { value: "" }, "— Sin propiedad —"),
-                C.PROPERTIES.map((p) => e("option", { key: p.id, value: p.id }, p.name)),
-              ),
+              e(PropertyPicker, { value: f.propertyId, onChange: (id) => setF((o) => ({ ...o, propertyId: id })) }),
             ),
             e("div", { className: "fg" },
               e("label", null, "Responsable"),

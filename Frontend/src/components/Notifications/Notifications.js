@@ -16,7 +16,7 @@ function requestBrowserPermission() {
   if (Notification.permission === 'default') Notification.requestPermission();
 }
 
-function pushBrowserNotification(item) {
+function pushBrowserNotification(item, onOpen) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {
@@ -25,7 +25,8 @@ function pushBrowserNotification(item) {
       icon: '/logo.webp',
       tag: item._id,
     });
-    n.onclick = () => { window.focus(); n.close(); };
+    // Tocar la notificación del sistema abre la Agenda en el ítem exacto (X9)
+    n.onclick = () => { window.focus(); n.close(); if (onOpen) onOpen(item); };
   } catch { /* algunos navegadores mobile no soportan new Notification() en foreground */ }
 }
 
@@ -44,6 +45,7 @@ function NotificationBell({ onNavigate }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const seenIds = useRef(null);
+  const openRef = useRef(null); // último onItemClick, para el click en la notificación del sistema
 
   const load = useCallback(() => {
     getNotifications().then((data) => {
@@ -54,7 +56,7 @@ function NotificationBell({ onNavigate }) {
       } else {
         newItems.forEach((it) => {
           if (!it.read && !seenIds.current.has(it._id)) {
-            pushBrowserNotification(it);
+            pushBrowserNotification(it, (clicked) => openRef.current?.(clicked));
           }
           seenIds.current.add(it._id);
         });
@@ -80,8 +82,10 @@ function NotificationBell({ onNavigate }) {
     return () => document.removeEventListener('mousedown', h);
   }, [open]);
 
+  // Va a la pestaña y le pasa la notificación completa (con refId) para que se abra el ítem exacto:
+  // la tarjeta de la tarea, el evento del calendario o la propiedad de Recepción (X9)
   const goTo = (item) => {
-    if (item.tab && onNavigate) onNavigate(item.tab);
+    if (item.tab && onNavigate) onNavigate(item.tab, item);
   };
 
   const onItemClick = async (item) => {
@@ -93,6 +97,7 @@ function NotificationBell({ onNavigate }) {
     setOpen(false);
     goTo(item);
   };
+  openRef.current = onItemClick;
 
   const onMarkAll = async () => {
     await markAllNotificationsRead();

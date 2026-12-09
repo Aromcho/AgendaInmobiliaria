@@ -142,6 +142,18 @@ function App({ onLogout, session }) {
     return () => { active = false; };
   }, []);
 
+  // ---- X3: propiedades del CRM para elegir en eventos (y para mostrar la casa en el detalle) ----
+  const [, setPropsVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetchCollection('properties/crm').then((remote) => {
+      if (!active || !remote?.length) return;
+      C.setProperties(remote);
+      setPropsVersion((v) => v + 1); // re-render: el detalle de los eventos ya muestra la casa
+    });
+    return () => { active = false; };
+  }, []);
+
   // ---- equipo disponible para que un ADMIN/SUPER_ADMIN vea tareas de otros ----
   useEffect(() => {
     if (!canManageTasks) { setTeamUsers([]); return; }
@@ -171,6 +183,45 @@ function App({ onLogout, session }) {
     });
     return () => { active = false; };
   }, []);
+
+  // ---- X9: una notificación abre el ítem exacto (tarea, evento o propiedad de Recepción) ----
+  // Se guarda lo pedido y se abre recién cuando los datos de esa pestaña están cargados.
+  const [pendingOpen, setPendingOpen] = useState(null); // { tab, refId }
+  const openFromNotification = useCallback((nextTab, item) => {
+    setTab(nextTab);
+    if (item?.refId) setPendingOpen({ tab: nextTab, refId: String(item.refId) });
+  }, []);
+  useEffect(() => {
+    if (!pendingOpen) return;
+    const { tab: t, refId } = pendingOpen;
+    const sameId = (x) => String(x?.id || x?._id || '') === refId;
+    if (t === 'tareas') {
+      // La notificación es de una tarea propia: si se está mirando el tablero de otro, se vuelve a «Mis tareas»
+      if (taskOwner) { setTaskLists([]); setTaskOwner(null); return; }
+      if (!taskLists.length) return;
+      for (const col of taskLists) {
+        const card = (col.cards || []).find(sameId);
+        if (card) { setTaskForm({ listId: col.id, card }); break; }
+      }
+      setPendingOpen(null);
+    } else if (t === 'calendario') {
+      if (!events.length) return;
+      const ev = events.find(sameId);
+      if (ev) {
+        const day = C.parse(ev.start);
+        if (day && !isNaN(day)) { setCursor(day); setMobileDay(day); }
+        setDetail(ev);
+      }
+      setPendingOpen(null);
+    } else if (t === 'recepcion') {
+      if (!reception.length) return;
+      const it = reception.find((x) => String(x.num ?? '') === refId || sameId(x));
+      if (it) setRecepDetail(it);
+      setPendingOpen(null);
+    } else {
+      setPendingOpen(null);
+    }
+  }, [pendingOpen, taskOwner, taskLists, events, reception]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -456,7 +507,7 @@ function App({ onLogout, session }) {
       e("div", { className: "shell-top" },
         e("div", { className: "brand-mini" }, e("img", { src: "/logo.webp", alt: "Silvia Fernández" })),
         isMobile ? e("h1", { className: "mobile-tab-title" }, MOBILE_TITLES[tab] || "") : toolbar,
-        e(NotificationBell, { onNavigate: setTab }),
+        e(NotificationBell, { onNavigate: openFromNotification }),
         e("div", { className: "profile-mini" },
           e(ProfileAvatar, { email: session?.email, name: session?.name, size: 34 }),
           e("span", { className: "profile-mini-name" }, session?.name),
