@@ -226,6 +226,8 @@
 .cl-money-edit{display:flex;gap:6px;align-items:center;}
 .cl-money-edit select,.cl-money-edit input,.cd-chip .cl-money-edit input,.cd-chip .cl-money-edit select{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px;
   font-weight:600;background:#fff;outline:none;min-width:0;font-family:inherit;color:var(--ink);}
+/* .fg select y .cd-chip select ocupan el 100%: sin esto la moneda aplasta el campo del monto */
+.fg .cl-money-edit select,.cd-chip .cl-money-edit select{flex:0 0 auto;width:auto;}
 .cl-money-edit input{flex:1;width:100%;}
 .cl-money-edit input:focus{border-color:var(--green-500);box-shadow:0 0 0 3px var(--mint-100);}
 .cl-budget-chip .dc-val,.cl-search-chip .dc-val{cursor:pointer;font-size:14px;font-weight:700;color:var(--ink);}
