@@ -231,7 +231,7 @@ function App({ onLogout, session }) {
       if (!typeFilter[ev.type]) return false;
       if (!agentFilter[ev.agentId]) return false;
       if (q) {
-        const prop = C.propById(ev.propertyId);
+        const prop = C.eventProp(ev);
         const hay = [ev.title, ev.client && ev.client.name, prop && prop.name, ev.notes].filter(Boolean).join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }

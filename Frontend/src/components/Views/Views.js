@@ -207,7 +207,7 @@ import './Views.css';
     const t = C.EVENT_TYPES[ev.type];
     const Ico = TYPE_ICON[ev.type];
     const ag = C.agentById(ev.agentId);
-    const prop = C.propById(ev.propertyId);
+    const prop = C.eventProp(ev);
     const top = (it.start - HOUR_START * 60) / 60 * HOUR_H;
     const height = Math.max(24, (it.end - it.start) / 60 * HOUR_H - 2);
     const w = multiCol ? `calc(${100 / it.cols}% - 3px)` : "calc(100% - 6px)";
@@ -314,7 +314,7 @@ import './Views.css';
         e("div", { className: "day-allday-lbl" }, "Todo el día"),
         e("div", { className: "day-allday-list" },
           allday.map((ev) => {
-            const t = C.EVENT_TYPES[ev.type]; const ag = C.agentById(ev.agentId); const prop = C.propById(ev.propertyId);
+            const t = C.EVENT_TYPES[ev.type]; const ag = C.agentById(ev.agentId); const prop = C.eventProp(ev);
             const due = C.eventDueState(ev);
             return e("button", { key: ev.id, className: "day-ad" + (due ? ` due-${due}` : ""), style: { background: t.bg, color: t.ink, borderColor: t.soft },
               onClick: () => onOpen(ev) },
@@ -378,7 +378,7 @@ import './Views.css';
           ),
           e("div", { className: "ag-items" },
             g.items.map((ev) => {
-              const t = C.EVENT_TYPES[ev.type]; const ag = C.agentById(ev.agentId); const prop = C.propById(ev.propertyId);
+              const t = C.EVENT_TYPES[ev.type]; const ag = C.agentById(ev.agentId); const prop = C.eventProp(ev);
               const Ico = TYPE_ICON[ev.type]; const st = C.STATUS[ev.status];
               const multi = ev.allDay && C.dayDiff(ev.start, ev.end) >= 1;
               const due = C.eventDueState(ev);

@@ -5,6 +5,8 @@ const eventSchema = new Schema(
     type: { type: String, required: true, index: true },
     title: { type: String, required: true, index: true },
     propertyId: { type: String, default: null, index: true },
+    // Dirección escrita a mano, para propiedades que todavía no están en el CRM (ej. tasaciones)
+    address: { type: String, default: '', trim: true },
     agentId: { type: String, default: null, index: true },
     start: { type: String, required: true, index: true },
     end: { type: String, required: true, index: true },

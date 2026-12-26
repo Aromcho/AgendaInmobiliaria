@@ -126,6 +126,15 @@
     PROPERTIES.push(...(list || []).map((p) => ({ ...p, id: String(p.id) })));
   }
 
+  function propById(id) {
+    return id == null || id === '' ? null : PROPERTIES.find((p) => p.id === String(id)) || null;
+  }
+  // La casa de un evento: la del CRM o, si todavía no está cargada ahí, la dirección escrita a mano.
+  function eventProp(ev) {
+    if (!ev) return null;
+    return propById(ev.propertyId) || (ev.address ? { id: '', name: ev.address, kind: 'Dirección', loc: '' } : null);
+  }
+
   // ---------- Eventos (se cargan desde el backend) ----------
   const EVENTS = [];
 
@@ -204,7 +213,7 @@
     MONTHS, MONTHS_SHORT, DAYS, DAYS_SHORT,
     parse, startOfDay, addDays, addMonths, startOfMonth, startOfWeek,
     isSameDay, isSameMonth, dayDiff, ymd, fmtTime, fmtMonthYear, minutesOfDay, nights, eventDateLine, eventDueState,
-    propById: (id) => (id == null || id === '' ? null : PROPERTIES.find(p => p.id === String(id)) || null),
+    propById, eventProp,
     setProperties,
     agentById: (id) => AGENTS.find(a => a.id === id) || null,
     // Respaldo para cuando el id guardado ya no está en el roster vivo (p.ej. quedó

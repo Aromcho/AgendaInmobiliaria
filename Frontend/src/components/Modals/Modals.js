@@ -20,7 +20,7 @@ import './Modals.css';
     const t = C.EVENT_TYPES[ev.type];
     const Ico = TYPE_ICON[ev.type];
     const ag = C.agentById(ev.agentId);
-    const prop = C.propById(ev.propertyId);
+    const prop = C.eventProp(ev);
     const st = C.STATUS[ev.status];
     const dateLine = C.eventDateLine(ev);
 
@@ -185,11 +185,12 @@ import './Modals.css';
     );
   }
 
-  // X3: buscador de propiedades del CRM (dirección, zona o ID) en vez de escribir la propiedad a mano
+  // X3: buscador de propiedades del CRM (dirección, zona o ID). Si la casa todavía no está en el CRM
+  // (ej. una tasación), lo escrito se guarda igual como dirección del evento.
   const propLabel = (p) => `${p.name} · ${p.loc}`;
-  function PropertyPicker({ value, onChange }) {
+  function PropertyPicker({ value, address, onChange }) {
     const current = C.propById(value);
-    const [text, setText] = useState(current ? propLabel(current) : "");
+    const [text, setText] = useState(current ? propLabel(current) : (address || ""));
     const listId = "crm-props-" + useRef(Math.random().toString(36).slice(2)).current;
     const match = (t) => {
       const id = (t.match(/#(\d+)\s*$/) || [])[1];
@@ -200,16 +201,16 @@ import './Modals.css';
     return e("div", { className: "prop-picker" },
       e("input", {
         list: listId, value: text, autoComplete: "off",
-        placeholder: C.PROPERTIES.length ? "Buscá por dirección, zona o ID…" : "Cargando propiedades del CRM…",
+        placeholder: "Buscá en el CRM o escribí la dirección…",
         onChange: (ev) => {
           const t = ev.target.value;
           setText(t);
           const p = t.trim() ? match(t.trim()) : null;
-          onChange(p ? p.id : "");
+          onChange(p ? { propertyId: p.id, address: "" } : { propertyId: "", address: t.trim() });
         },
       }),
       e("datalist", { id: listId }, C.PROPERTIES.map((p) => e("option", { key: p.id, value: propLabel(p) }, p.kind))),
-      typed && !chosen ? e("span", { className: "prop-picker-hint" }, "Elegí una propiedad de la lista") : null,
+      typed && !chosen ? e("span", { className: "prop-picker-note" }, "Se guarda como dirección escrita (sin vincular al CRM)") : null,
       chosen ? e("span", { className: "prop-picker-ok" }, chosen.kind) : null,
     );
   }
@@ -223,6 +224,7 @@ import './Modals.css';
         type: initial.type || "reserva",
         title: initial.title || "",
         propertyId: initial.propertyId || "",
+        address: initial.address || "",
         agentId: initial.agentId || "a1",
         status: initial.status || "pendiente",
         date: toDateInput(s),
@@ -243,6 +245,7 @@ import './Modals.css';
         type: f.type,
         title: f.title || C.EVENT_TYPES[f.type].label,
         propertyId: f.propertyId || null,
+        address: f.propertyId ? "" : f.address,
         agentId: f.agentId,
         status: f.status,
         allDay: isAllDay,
@@ -288,7 +291,7 @@ import './Modals.css';
           e("div", { className: "fg-row" },
             e("div", { className: "fg" },
               e("label", null, "Propiedad"),
-              e(PropertyPicker, { value: f.propertyId, onChange: (id) => setF((o) => ({ ...o, propertyId: id })) }),
+              e(PropertyPicker, { value: f.propertyId, address: f.address, onChange: (sel) => setF((o) => ({ ...o, ...sel })) }),
             ),
             e("div", { className: "fg" },
               e("label", null, "Responsable"),
