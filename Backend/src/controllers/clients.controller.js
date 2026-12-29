@@ -21,8 +21,8 @@ async function buildOfferItem(item) {
     propertyPreview: item.propertyPreview || null,
     ...(item.addedAt ? { addedAt: item.addedAt } : {}),
   };
-  // Los links de afuera del CRM (otra inmobiliaria, un portal) siguen usando la vista previa del link
-  if (ref && !crmId && !out.propertyPreview) {
+  // Todos los links guardan su vista previa (foto y título), sean del CRM o de afuera
+  if (ref && !out.propertyPreview) {
     const url = resolvePropertyUrl(ref);
     out.propertyPreview = url ? await fetchLinkPreview(url).catch(() => null) : null;
   }

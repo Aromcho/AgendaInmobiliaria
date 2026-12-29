@@ -194,6 +194,14 @@ import './UI.css';
     );
   }
 
+  // Cierra una ficha guardando antes lo que se esté escribiendo. Los campos se guardan al perder el
+  // foco, pero al tocar fuera del modal la ficha se cerraba antes de eso y el último dato se perdía.
+  function closeSaving(onClose) {
+    const el = document.activeElement;
+    if (el && el !== document.body && el.blur) el.blur();
+    onClose();
+  }
+
   // ---------- Título editable (dentro del header de un modal de detalle) ----------
   function TitleField({ value, placeholder, onSave }) {
     const [editing, setEditing] = useState(false);
@@ -547,7 +555,7 @@ import './UI.css';
     );
   }
 
-  export { Avatar, ProfileAvatar, TypeDot, StatusBadge, InfoChip, InfoCard, EditableField, TitleField, Confetti,
+  export { Avatar, ProfileAvatar, TypeDot, StatusBadge, InfoChip, InfoCard, EditableField, TitleField, closeSaving, Confetti,
     MiniCalendar, FiltersPopover, Search,
     CalendarToolbar, AgendaToolbar, TareasToolbar, RecepcionToolbar, ClientesToolbar, TabBar, TYPE_ICON,
     ColorPicker, EmojiPicker, SWATCH_COLORS, SWATCH_EMOJIS };

@@ -3,7 +3,7 @@ import React from 'react';
 import { RECEP } from '@/lib/recepcionData';
 import Icons from '../Icons/Icons';
 import * as UI from '../UI/UI';
-import { moneyOf, formatMoney } from '@/lib/money';
+import { formatMoney, parseMoney } from '@/lib/money';
 import { createReceptionInCrm, checkCrmAccess } from '@/services/api';
 import './Recepcion.css';
 /* Vista Recepción de Propiedades */
@@ -12,7 +12,7 @@ import './Recepcion.css';
   const { useState, useMemo, useEffect, useRef } = React;
   const R = RECEP;
   const I = Icons;
-  const { EditableField, TitleField } = UI;
+  const { EditableField, TitleField, closeSaving } = UI;
 
   const STEP_ICON = { tasacion: I.Clipboard, autorizacion: I.Check, cartel: I.SignPost, fotos: I.Camera, descripcion: I.FileText };
   const STATUS_EMOJI = { negro: "✅", rojo: "⚠️", celeste: "🤔", pausa: "⏸️" };
@@ -55,145 +55,20 @@ import './Recepcion.css';
     return { done, total };
   }
 
-  // ---------- Indicador de paso (A3: con el nombre del paso, no solo el ícono) ----------
-  const STATE_LABEL = { done: "hecho", na: "no aplica", partial: "en proceso", missing: "falta" };
+  // ---------- Indicador de paso ----------
   function StepDot({ stepKey, state }) {
     const Ico = STEP_ICON[stepKey];
-    const step = R.STEPS.find((s) => s.key === stepKey);
-    const cls = "step-chip " + state;
-    const title = step.label + ": " + (STATE_LABEL[state] || "falta");
+    const cls = "step-dot " + state;
+    const title = R.STEPS.find((s) => s.key === stepKey).label + ": " +
+      (state === "done" ? "hecho" : state === "na" ? "no aplica" : state === "partial" ? "en proceso" : "falta");
     return e("span", { className: cls, title },
-      e("span", { className: "step-dot " + state },
-        state === "na" ? e("span", { className: "sd-dash" }) : e(Ico, { width: 13, height: 13 })),
-      e("span", { className: "step-chip-lbl" }, step.short));
+      state === "na" ? e("span", { className: "sd-dash" }) : e(Ico, { width: 13, height: 13 }));
   }
 
-  // ---------- Valor (A3): número con moneda; el texto viejo se interpreta y se avisa si parece mal escrito ----------
-  function valueInfo(item) {
-    const m = moneyOf(item.valorMonto, item.valorMoneda, item.valor);
-    if (!m) return { text: item.valor || "", warn: "" };
-    if (m.fromNumber) return { text: formatMoney(m.amount, m.currency), warn: "" };
-    return { text: item.valor, warn: m.suspicious ? m.reason : "" };
-  }
-  function ValueText({ item }) {
-    const v = valueInfo(item);
-    if (!v.text) return "—";
-    return e("span", { className: "rc-valor-txt" + (v.warn ? " warn" : ""), title: v.warn ? `Revisar el valor: ${v.warn}` : undefined },
-      v.warn ? e("span", { className: "rc-valor-warn" }, "⚠️") : null, v.text);
-  }
-
-  // Editor del valor: monto numérico + moneda. Se guarda también el texto formateado (para listados viejos)
-  function ValueField({ item, onSave }) {
-    const m = moneyOf(item.valorMonto, item.valorMoneda, item.valor);
-    const v = valueInfo(item);
-    const [editing, setEditing] = useState(false);
-    const [amount, setAmount] = useState("");
-    const [currency, setCurrency] = useState("USD");
-    function start() {
-      setAmount(m && !m.suspicious ? String(m.amount) : (m?.fromNumber ? String(m.amount) : ""));
-      setCurrency(m?.currency || "USD");
-      setEditing(true);
-    }
-    function commit() {
-      const n = Number(String(amount).replace(/[.\s]/g, "").replace(",", "."));
-      if (!amount.trim()) { onSave({ valorMonto: null, valorMoneda: "", valor: "" }); setEditing(false); return; }
-      if (!Number.isFinite(n) || n <= 0) return;
-      onSave({ valorMonto: n, valorMoneda: currency, valor: formatMoney(n, currency) });
-      setEditing(false);
-    }
-    return e("div", { className: "detail-chip rd-value" + (v.warn ? " warn" : "") },
-      e("span", { className: "dc-ico" }, e(I.Coins, { width: 15, height: 15 })),
-      e("div", { className: "dc-text" },
-        e("div", { className: "dc-label" }, "Valor"),
-        editing
-          ? e("div", { className: "rd-value-edit" },
-              e("select", { value: currency, onChange: (ev) => setCurrency(ev.target.value) },
-                e("option", { value: "USD" }, "USD"), e("option", { value: "ARS" }, "$")),
-              e("input", {
-                autoFocus: true, inputMode: "numeric", value: amount, placeholder: "Ej. 120000",
-                onChange: (ev) => setAmount(ev.target.value.replace(/[^\d.,]/g, "")),
-                onKeyDown: (ev) => { if (ev.key === "Enter") commit(); if (ev.key === "Escape") setEditing(false); },
-              }),
-              e("button", { type: "button", className: "cd-list-ok", title: "Guardar", onClick: commit }, e(I.Check, { width: 13, height: 13 })),
-            )
-          : e("div", { className: "dc-val", onClick: start, title: "Tocá para editar" }, v.text || e("span", { className: "dc-empty" }, "Cargar valor")),
-        !editing && v.warn ? e("div", { className: "rd-value-warn" }, `⚠️ Revisar: ${v.warn}. Tocá el valor para cargarlo como número.`) : null,
-      ),
-    );
-  }
-
-  // ---------- A3: la captación termina en el CRM ----------
-  const CRM_TYPES = ["Casa", "Departamento", "PH", "Terreno", "Local", "Complejo"];
-  const CRM_OPS = ["Venta", "Alquiler", "Alquiler temporal"];
-  const CRM_ZONES = ["Mar Azul", "Mar de las Pampas", "Las Gaviotas", "Villa Gesell", "Colonia Marina"];
-  function guessZone(text) {
-    const t = String(text || "").toLowerCase();
-    return CRM_ZONES.find((z) => t.includes(z.toLowerCase())) || (/pampas/.test(t) ? "Mar de las Pampas" : /gaviotas/.test(t) ? "Las Gaviotas" : /gesell/.test(t) ? "Villa Gesell" : "");
-  }
-  function guessType(text) {
-    const t = String(text || "").toLowerCase();
-    if (/lote|terreno/.test(t)) return "Terreno";
-    if (/depto|departamento|dpto/.test(t)) return "Departamento";
-    if (/local/.test(t)) return "Local";
-    if (/complejo|caba[ñn]as/.test(t)) return "Complejo";
-    return "Casa";
-  }
-  function CrmBlock({ item, onCreated }) {
-    const [open, setOpen] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const [f, setF] = useState(() => ({
-      type_name: guessType(item.propiedad), operation_type: "Venta",
-      location_name: guessZone(`${item.propiedad} ${item.notas || ""}`),
-    }));
-    if (item.crmPropertyId) {
-      return e("div", { className: "rd-crm done" },
-        e("span", { className: "rd-crm-ico" }, e(I.Check, { width: 15, height: 15 })),
-        e("div", { className: "rd-crm-text" },
-          e("b", null, `En el CRM: #${item.crmPropertyId}`),
-          e("span", null, item.crmCreatedBy ? `La creó ${item.crmCreatedBy}, en tasación.` : "Creada en tasación.")),
-        e("a", { className: "btn ghost sm", href: `https://crm.silviafernandezpropiedades.com.ar/propiedades/${item.crmPropertyId}`, target: "_blank", rel: "noopener" },
-          e(I.ExternalLink, { width: 13, height: 13 }), "Abrir ficha"),
-      );
-    }
-    // Al abrir el formulario se confirma que el CRM reconoce al usuario (misma sesión, mismo email)
-    async function openForm() {
-      setOpen(true); setError(""); setBusy(true);
-      const r = await checkCrmAccess();
-      setBusy(false);
-      if (!r.ok || !r.data?.ok) setError(r.data?.message || "No se pudo verificar el acceso al CRM.");
-    }
-    async function create() {
-      setBusy(true); setError("");
-      const r = await createReceptionInCrm(item._id || item.num, f);
-      setBusy(false);
-      if (!r.ok) { setError(r.data?.message || "No se pudo crear en el CRM."); return; }
-      setOpen(false);
-      onCreated(r.data);
-    }
-    const set = (k) => (ev) => setF((o) => ({ ...o, [k]: ev.target.value }));
-    return e("div", { className: "rd-crm" },
-      !open
-        ? e(React.Fragment, null,
-            e("div", { className: "rd-crm-text" },
-              e("b", null, "¿Lista para cargar?"),
-              e("span", null, "Crea la propiedad en el CRM en tasación, con dirección, valor, superficie y los datos del dueño en las notas internas.")),
-            e("button", { type: "button", className: "btn primary sm", onClick: openForm }, e(I.Plus, { width: 13, height: 13 }), "Crear en el CRM"))
-        : e("div", { className: "rd-crm-form" },
-            e("div", { className: "rd-crm-row" },
-              e("label", null, "Tipo", e("select", { value: f.type_name, onChange: set("type_name") }, CRM_TYPES.map((t) => e("option", { key: t, value: t }, t)))),
-              e("label", null, "Operación", e("select", { value: f.operation_type, onChange: set("operation_type") }, CRM_OPS.map((t) => e("option", { key: t, value: t }, t)))),
-              e("label", null, "Zona", e("select", { value: f.location_name, onChange: set("location_name") },
-                e("option", { value: "" }, "Sin zona"), CRM_ZONES.map((t) => e("option", { key: t, value: t }, t)))),
-            ),
-            valueInfo(item).warn ? e("div", { className: "rd-value-warn" }, "⚠️ El valor parece mal escrito: no se carga como precio y queda en las notas para revisarlo.") : null,
-            error ? e("div", { className: "rd-crm-error" }, error) : null,
-            e("div", { className: "rd-crm-actions" },
-              e("button", { type: "button", className: "btn ghost sm", onClick: () => setOpen(false), disabled: busy }, "Cancelar"),
-              e("button", { type: "button", className: "btn primary sm", onClick: create, disabled: busy || !!error }, busy ? "Un momento…" : "Crear en tasación")),
-          ),
-    );
-  }
+  // Valor: es un texto libre. Si alguno quedó guardado solo como número, se muestra igual.
+  function valueText(item) { return item.valor || formatMoney(item.valorMonto, item.valorMoneda || "USD"); }
+  // Al escribirlo a mano, el número de antes deja de valer (si no, seguiría mandando al crear en el CRM)
+  function valueFields(v) { return { valor: v, valorMonto: null, valorMoneda: "" }; }
 
   // ---------- Tarjeta (mobile) ----------
   function RowMobile({ item, onOpen }) {
@@ -214,17 +89,13 @@ import './Recepcion.css';
                 e("span", { className: "rc-avatar", style: { background: item.respColor } }, item.respInit),
                 item.responsable)
             : e("span", { className: "rc-resp-none" }, "Sin asignar"),
-          e("span", { className: "rcm-valor" }, e(ValueText, { item })),
+          e("span", { className: "rcm-valor" }, valueText(item) || "—"),
         ),
       ),
       e("div", { className: "rcm-side" },
         e("span", { className: "rc-status-dot", style: { background: st.dot }, title: st.label }),
         e("span", { className: "rcm-prog" }, `${pr.done}/${pr.total}`),
-        item.crmPropertyId ? e("span", { className: "rc-crm-badge", title: `En el CRM: #${item.crmPropertyId}` }, "CRM") : null,
       ),
-      // A3: los pasos con su nombre también en el celular
-      e("div", { className: "rcm-steps" },
-        R.STEPS.map((s) => e(StepDot, { key: s.key, stepKey: s.key, state: item.steps[s.key] }))),
     );
   }
 
@@ -237,8 +108,7 @@ import './Recepcion.css';
       e("span", { className: "rc-status-dot", style: { background: st.dot }, title: st.label }),
       e("div", { className: "rc-prop" },
         e("div", { className: "rc-prop-name" }, item.propiedad || "—",
-          item.link ? e("span", { className: "rc-link-ico", title: "Publicada" }, e(I.ExternalLink, { width: 13, height: 13 })) : null,
-          item.crmPropertyId ? e("span", { className: "rc-crm-badge", title: `En el CRM: #${item.crmPropertyId}` }, "CRM") : null),
+          item.link ? e("span", { className: "rc-link-ico", title: "Publicada" }, e(I.ExternalLink, { width: 13, height: 13 })) : null),
         e("div", { className: "rc-prop-sub" },
           item.owner ? e("span", null, e(I.User, { width: 12, height: 12 }), item.owner) : null,
           item.fecha ? e("span", null, e(I.Calendar, { width: 12, height: 12 }), item.fecha) : null,
@@ -251,7 +121,7 @@ import './Recepcion.css';
               e("span", { className: "rc-resp-name" }, item.responsable))
           : e("span", { className: "rc-resp-none" }, "Sin asignar"),
       ),
-      e("div", { className: "rc-valor" }, e(ValueText, { item })),
+      e("div", { className: "rc-valor" }, valueText(item) || "—"),
       e("div", { className: "rc-steps" },
         R.STEPS.map((s) => e(StepDot, { key: s.key, stepKey: s.key, state: item.steps[s.key] })),
         e("span", { className: "rc-prog" }, `${pr.done}/${pr.total}`),
@@ -359,7 +229,91 @@ import './Recepcion.css';
     );
   }
 
+  // ---------- Lo opcional del CRM: un «+» cerrado, al final de la ficha ----------
+  const CRM_TYPES = ["Casa", "Departamento", "PH", "Terreno", "Local", "Complejo"];
+  const CRM_OPS = ["Venta", "Alquiler", "Alquiler temporal"];
+  const CRM_ZONES = ["Mar Azul", "Mar de las Pampas", "Las Gaviotas", "Villa Gesell", "Colonia Marina"];
+  function guessZone(text) {
+    const t = String(text || "").toLowerCase();
+    return CRM_ZONES.find((z) => t.includes(z.toLowerCase())) || (/pampas/.test(t) ? "Mar de las Pampas" : /gaviotas/.test(t) ? "Las Gaviotas" : /gesell/.test(t) ? "Villa Gesell" : "");
+  }
+  function guessType(text) {
+    const t = String(text || "").toLowerCase();
+    if (/lote|terreno/.test(t)) return "Terreno";
+    if (/depto|departamento|dpto/.test(t)) return "Departamento";
+    if (/local/.test(t)) return "Local";
+    if (/complejo|caba[ñn]as/.test(t)) return "Complejo";
+    return "Casa";
+  }
+  function CrmBlock({ item, onCreated }) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [f, setF] = useState(() => ({
+      type_name: guessType(item.propiedad), operation_type: "Venta",
+      location_name: guessZone(`${item.propiedad} ${item.notas || ""}`),
+    }));
+    if (item.crmPropertyId) {
+      return e("div", { className: "rd-crm done" },
+        e("span", { className: "rd-crm-ico" }, e(I.Check, { width: 15, height: 15 })),
+        e("div", { className: "rd-crm-text" },
+          e("b", null, `En el CRM: #${item.crmPropertyId}`),
+          e("span", null, item.crmCreatedBy ? `La creó ${item.crmCreatedBy}, en tasación.` : "Creada en tasación.")),
+        e("a", { className: "btn ghost sm", href: `https://crm.silviafernandezpropiedades.com.ar/propiedades/${item.crmPropertyId}`, target: "_blank", rel: "noopener" },
+          e(I.ExternalLink, { width: 13, height: 13 }), "Abrir ficha"),
+      );
+    }
+    // Al abrir el formulario se confirma que el CRM reconoce al usuario (misma sesión, mismo email)
+    async function openForm() {
+      setOpen(true); setError(""); setBusy(true);
+      const r = await checkCrmAccess();
+      setBusy(false);
+      if (!r.ok || !r.data?.ok) setError(r.data?.message || "No se pudo verificar el acceso al CRM.");
+    }
+    async function create() {
+      setBusy(true); setError("");
+      const r = await createReceptionInCrm(item._id || item.num, f);
+      setBusy(false);
+      if (!r.ok) { setError(r.data?.message || "No se pudo crear en el CRM."); return; }
+      setOpen(false);
+      onCreated(r.data);
+    }
+    const set = (k) => (ev) => setF((o) => ({ ...o, [k]: ev.target.value }));
+    return e("div", { className: "rd-crm" },
+      !open
+        ? e(React.Fragment, null,
+            e("div", { className: "rd-crm-text" },
+              e("b", null, "¿Lista para cargar?"),
+              e("span", null, "Crea la propiedad en el CRM en tasación, con dirección, valor, superficie y los datos del dueño en las notas internas.")),
+            e("button", { type: "button", className: "btn primary sm", onClick: openForm }, e(I.Plus, { width: 13, height: 13 }), "Crear en el CRM"))
+        : e("div", { className: "rd-crm-form" },
+            e("div", { className: "rd-crm-row" },
+              e("label", null, "Tipo", e("select", { value: f.type_name, onChange: set("type_name") }, CRM_TYPES.map((t) => e("option", { key: t, value: t }, t)))),
+              e("label", null, "Operación", e("select", { value: f.operation_type, onChange: set("operation_type") }, CRM_OPS.map((t) => e("option", { key: t, value: t }, t)))),
+              e("label", null, "Zona", e("select", { value: f.location_name, onChange: set("location_name") },
+                e("option", { value: "" }, "Sin zona"), CRM_ZONES.map((t) => e("option", { key: t, value: t }, t)))),
+            ),
+            parseMoney(item.valor)?.suspicious && item.valorMonto == null ? e("div", { className: "rd-value-warn" }, "⚠️ El valor parece mal escrito: no se carga como precio y queda en las notas para revisarlo.") : null,
+            error ? e("div", { className: "rd-crm-error" }, error) : null,
+            e("div", { className: "rd-crm-actions" },
+              e("button", { type: "button", className: "btn ghost sm", onClick: () => setOpen(false), disabled: busy }, "Cancelar"),
+              e("button", { type: "button", className: "btn primary sm", onClick: create, disabled: busy || !!error }, busy ? "Un momento…" : "Crear en tasación")),
+          ),
+    );
+  }
+  function CrmFold({ item, onCreated }) {
+    const [open, setOpen] = useState(false);
+    return e("div", { className: "rd-fold" + (open ? " open" : "") },
+      e("button", { type: "button", className: "rd-fold-head", "aria-expanded": open, onClick: () => setOpen((o) => !o) },
+        e("span", { className: "rd-fold-plus" }, e(I.Plus, { width: 13, height: 13 })),
+        item.crmPropertyId ? `En el CRM: #${item.crmPropertyId}` : "Crear en el CRM (opcional)"),
+      open ? e(CrmBlock, { item, onCreated }) : null,
+    );
+  }
+
   function RecepDetail({ item, onClose, onSave, onDelete, onCrmCreated }) {
+    // Acá todo se guarda solo: al cerrar, por donde sea, no se pierde lo último que se escribió
+    const close = () => closeSaving(onClose);
     const allStepsResolved = item ? R.STEPS.every((s) => stepIsResolved(item.steps[s.key])) : false;
     // Al completar (o marcar N/A) todos los pasos, se sugiere "Todo OK" automáticamente,
     // pero el estado siempre se puede cambiar a mano desde el selector de abajo.
@@ -374,12 +328,12 @@ import './Recepcion.css';
     const pr = progress(item);
     const tel = item.phone ? "tel:" + item.phone.replace(/\s/g, "") : null;
 
-    return e("div", { className: "modal-scrim", onMouseDown: onClose },
+    return e("div", { className: "modal-scrim", onMouseDown: close },
       e("div", { className: "recep-detail", onMouseDown: (e2) => e2.stopPropagation() },
         e("div", { className: "detail-top", style: { background: `linear-gradient(135deg, ${st.color}, ${darken(st.color, 0.35)})` } },
           e("span", { className: "detail-deco" }),
           e("span", { className: "cd-top-emoji" }, STATUS_EMOJI[item.status] || "📌"),
-          e("button", { className: "detail-x", onClick: onClose }, e(I.Close, { width: 18, height: 18 })),
+          e("button", { className: "detail-x", onClick: close }, e(I.Close, { width: 18, height: 18 })),
         ),
         e("div", { className: "detail-body" },
           e("div", { className: "rd-title-row" },
@@ -397,7 +351,7 @@ import './Recepcion.css';
             e(EditableField, { label: "Ingreso", value: item.fecha, placeholder: "DD/MM", icon: e(I.Calendar, { width: 15, height: 15 }), onSave: (v) => onSave({ fecha: v }) }),
           ),
           e("div", { className: "detail-grid" },
-            e(ValueField, { item, onSave }),
+            e(EditableField, { label: "Valor", value: valueText(item), placeholder: "Usd 100.000", icon: e(I.Coins, { width: 15, height: 15 }), onSave: (v) => onSave(valueFields(v)) }),
             e(EditableField, { label: "Superficie", value: item.superficie, placeholder: "Sup. cub. 86 m² - Lote 350 m²", icon: e(I.Building, { width: 15, height: 15 }), onSave: (v) => onSave({ superficie: v }) }),
           ),
           e(EditableField, { label: "Propietario", value: item.owner, placeholder: "Nombre del dueño", full: true, icon: e(I.User, { width: 15, height: 15 }), onSave: (v) => onSave({ owner: v }) }),
@@ -418,15 +372,14 @@ import './Recepcion.css';
             e("span", { className: "rd-prog-pill", style: { color: st.color, background: st.bg } }, `${pr.done} de ${pr.total} pasos`),
           ),
           e("div", { className: "rd-steps" }, R.STEPS.map((s) => e(StepEditRow, { key: s.key, stepKey: s.key, item, onSave }))),
-          // A3: la captación termina en el CRM (en tasación y vinculada)
-          e(CrmBlock, { key: item._id || item.num, item, onCreated: (updated) => onCrmCreated && onCrmCreated(updated) }),
           item.link ? e("a", { className: "rd-link", href: item.link, target: "_blank", rel: "noopener" },
             e(I.ExternalLink, { width: 16, height: 16 }), "Ver publicación online") : null,
+          e(CrmFold, { key: item._id || item.num, item, onCreated: (updated) => onCrmCreated && onCrmCreated(updated) }),
         ),
         e("div", { className: "detail-actions" },
           e("button", { className: "btn ghost danger", onClick: () => { onDelete(item); onClose(); } }, e(I.Trash, { width: 16, height: 16 }), "Eliminar"),
           e("div", { className: "spacer" }),
-          e("button", { className: "btn ghost", onClick: onClose }, "Cerrar"),
+          e("button", { className: "btn ghost", onClick: close }, "Cerrar"),
         ),
       ),
     );
@@ -458,7 +411,7 @@ import './Recepcion.css';
   // ---------- Formulario de alta de propiedad (la edición es inline en RecepDetail) ----------
   function RecepForm({ nextNum, onClose, onSave, existingItems }) {
     const [f, setF] = useState(() => ({
-      propiedad: "", owner: "", phone: "", fecha: "", valor: "", valorMonto: "", valorMoneda: "USD", link: "",
+      propiedad: "", owner: "", phone: "", fecha: "", valor: "", link: "",
       superficie: "", idPublicacion: "", notas: "", responsable: "", status: "celeste",
       steps: R.STEPS.reduce((o, s) => { o[s.key] = { text: "", state: "missing" }; return o; }, {}),
     }));
@@ -490,16 +443,13 @@ import './Recepcion.css';
       const team = R.TEAM.find((t) => t.name === f.responsable);
       const stepTexts = {}; const stepStates = {};
       R.STEPS.forEach((s) => { stepTexts[s.key] = f.steps[s.key].text.trim(); stepStates[s.key] = f.steps[s.key].state; });
-      const monto = f.valorMonto ? Number(f.valorMonto) : null;
       onSave({
-        // El número de captación lo asigna el servidor (A3)
+        // El número de captación lo asigna el servidor
         propiedad: f.propiedad.trim(),
         owner: f.owner.trim(),
         phone: f.phone.trim(),
         fecha: f.fecha.trim(),
-        valor: monto ? formatMoney(monto, f.valorMoneda) : "",
-        valorMonto: monto,
-        valorMoneda: monto ? f.valorMoneda : "",
+        valor: f.valor.trim(),
         link: f.link.trim(),
         superficie: f.superficie.trim(),
         idPublicacion: f.idPublicacion.trim(),
@@ -533,15 +483,7 @@ import './Recepcion.css';
           ),
           e("div", { className: "fg-row" },
             e("div", { className: "fg" }, e("label", null, "Valor"),
-              // A3: valor como número, con su moneda
-              e("div", { className: "rf-value" },
-                e("select", { value: f.valorMoneda, onChange: set("valorMoneda") },
-                  e("option", { value: "USD" }, "USD"), e("option", { value: "ARS" }, "$")),
-                e("input", {
-                  value: f.valorMonto, inputMode: "numeric", placeholder: "Ej. 120000",
-                  onChange: (ev) => setF((o) => ({ ...o, valorMonto: ev.target.value.replace(/[^\d]/g, "") })),
-                })),
-              f.valorMonto ? e("span", { className: "rf-value-preview" }, formatMoney(Number(f.valorMonto), f.valorMoneda)) : null),
+              e("input", { value: f.valor, onChange: set("valor"), placeholder: "Usd 100.000" })),
             e("div", { className: "fg" }, e("label", null, "Fecha de ingreso"),
               e("input", { value: f.fecha, onChange: set("fecha"), placeholder: "DD/MM" })),
           ),
