@@ -105,6 +105,7 @@ export function budgetOf(client) {
 }
 
 export function hasSearch(client) {
+  if (client?.sinCoincidencias) return false; // sacadas a mano para este cliente
   const b = client?.busqueda || {};
   return !!(b.operacion || (b.tipos || []).length || (b.zonas || []).length || b.dormitorios);
 }

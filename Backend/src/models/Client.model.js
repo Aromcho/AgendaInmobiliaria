@@ -24,6 +24,8 @@ const clientSchema = new Schema(
       zonas: { type: [String], default: [] },
       dormitorios: { type: Number, default: null },
     },
+    // El asesor sacó las sugerencias del CRM para este cliente (la búsqueda queda guardada igual)
+    sinCoincidencias: { type: Boolean, default: false },
     // Coincidencias que el asesor ya vio: las que no están acá se marcan como nuevas en la tarjeta
     matchesSeenIds: { type: [String], default: [] },
     matchesSeenAt: { type: Date, default: null },

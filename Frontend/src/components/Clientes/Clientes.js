@@ -211,14 +211,13 @@ import './Clientes.css';
     );
   }
 
-  // Avisos en la tarjeta: coincidencias nuevas para ofrecer y consultas de la misma persona en el CRM
+  // Avisos en la tarjeta: casas nuevas para ofrecer y consultas de la misma persona en el CRM.
+  // Cuántas coinciden en total no va acá: es una ayuda opcional que está al final de la ficha.
   function ClientBadges({ item }) {
     const out = [];
     if (item.newMatchCount) {
       out.push(e('span', { key: 'm', className: 'cl-badge new', title: 'Entraron al CRM y coinciden con lo que busca' },
         `🔔 ${item.newMatchCount} nueva${item.newMatchCount === 1 ? '' : 's'} para ofrecer`));
-    } else if (item.matchCount) {
-      out.push(e('span', { key: 'm', className: 'cl-badge', title: 'Propiedades del CRM que coinciden con lo que busca' }, `🏡 ${item.matchCount} coinciden`));
     }
     if (item.crm && item.crm.count) {
       out.push(e('span', { key: 'c', className: 'cl-badge crm', title: 'Consultas de esta misma persona en el CRM' },
@@ -263,7 +262,7 @@ import './Clientes.css';
               e('button', { type: 'button', className: 'cd-list-ok', title: 'Guardar', onClick: commit }, e(I.Check, { width: 13, height: 13 })))
           : e('div', { className: 'dc-val', onClick: start, title: 'Tocá para editar' }, shown || e('span', { className: 'dc-empty' }, 'Cargar presupuesto')),
         !editing && legacy ? e('div', { className: 'cl-hint' },
-          legacy.suspicious ? `⚠️ Revisar: ${legacy.reason}. ` : '', 'Tocalo para cargarlo como número y que sirva para las coincidencias.') : null,
+          legacy.suspicious ? `⚠️ Revisar: ${legacy.reason}. ` : '', 'Tocalo para cargarlo como número.') : null,
       ),
     );
   }
@@ -316,19 +315,46 @@ import './Clientes.css';
     );
   }
 
-  // Coincidencias: lo que hay hoy en el CRM y entra en su búsqueda (sin lo ya ofrecido)
-  function MatchesSection({ item, onOffer, onSeen }) {
-    if (!hasSearch(item.busqueda)) return null;
-    const list = item.matches || [];
-    return e('div', { className: 'cl-section' },
-      e('div', { className: 'cl-section-head' },
-        e('span', { className: 'cl-section-title' }, `🏡 Coinciden en el CRM (${item.matchCount || 0})`),
-        item.newMatchCount ? e('button', { type: 'button', className: 'btn ghost sm', onClick: onSeen }, e(I.Check, { width: 13, height: 13 }), 'Listo, las vi') : null),
-      list.length
-        ? e('div', { className: 'cl-live-list' }, list.map((p) => e(LiveCard, { key: p.id, card: p, isNew: p.isNew },
-            e('button', { type: 'button', className: 'lc-offer', onClick: () => onOffer(p) }, e(I.Plus, { width: 12, height: 12 }), 'Ofrecer'))))
-        : e('div', { className: 'cl-hint' }, 'Hoy no hay propiedades disponibles que coincidan. Cuando entre una, aparece acá y en la tarjeta.'),
-      (item.matchCount || 0) > list.length ? e('div', { className: 'cl-hint' }, `y ${item.matchCount - list.length} más: afiná la búsqueda para ver las mejores.`) : null,
+  // Un «+» al final: lo opcional queda oculto hasta que alguien lo abre
+  function OptionalFold({ title, note, isNew, children }) {
+    const [open, setOpen] = useState(false);
+    return e('div', { className: 'cl-fold' + (open ? ' open' : '') },
+      e('button', { type: 'button', className: 'cl-fold-head', 'aria-expanded': open, onClick: () => setOpen((o) => !o) },
+        e('span', { className: 'cl-fold-plus' }, e(I.Plus, { width: 13, height: 13 })),
+        e('span', { className: 'cl-fold-title' }, title),
+        note ? e('span', { className: 'cl-fold-note' + (isNew ? ' new' : '') }, note) : null),
+      open ? e('div', { className: 'cl-fold-body' }, children) : null,
+    );
+  }
+
+  // Sugerencias del CRM: lo que hay hoy disponible y entra en su búsqueda (sin lo ya ofrecido).
+  // Van cerradas al final de la ficha y se pueden sacar para este cliente sin perder la búsqueda.
+  function SuggestionsSection({ item, onSave, onOffer, onSeen }) {
+    const off = !!item.sinCoincidencias;
+    const searching = !off && hasSearch(item.busqueda);
+    const list = searching ? (item.matches || []) : [];
+    const total = searching ? (item.matchCount || 0) : 0;
+    const fresh = searching ? (item.newMatchCount || 0) : 0;
+    return e(OptionalFold, {
+      title: 'Sugerencias del CRM', isNew: true,
+      note: fresh ? `${fresh} nueva${fresh === 1 ? '' : 's'}` : null,
+    },
+      off
+        ? e('div', { className: 'cl-fold-off' },
+            e('span', null, 'Las sacaste para este cliente.'),
+            e('button', { type: 'button', className: 'btn ghost sm', onClick: () => onSave({ sinCoincidencias: false }) }, 'Volver a mostrarlas'))
+        : [
+            e(SearchField, { key: 'search', value: item.busqueda, onSave }),
+            searching ? e('div', { key: 'tools', className: 'cl-fold-tools' },
+              e('span', { className: 'cl-fold-total' }, total === 1 ? '1 casa coincide' : `${total} coinciden`),
+              fresh ? e('button', { type: 'button', className: 'btn ghost sm', onClick: onSeen }, e(I.Check, { width: 13, height: 13 }), 'Listo, las vi') : null,
+              e('button', { type: 'button', className: 'btn ghost sm danger', onClick: () => onSave({ sinCoincidencias: true }) }, e(I.Close, { width: 12, height: 12 }), 'Sacar de este cliente')) : null,
+            list.length
+              ? e('div', { key: 'list', className: 'cl-live-list' }, list.map((p) => e(LiveCard, { key: p.id, card: p, isNew: p.isNew },
+                  e('button', { type: 'button', className: 'lc-offer', onClick: () => onOffer(p) }, e(I.Plus, { width: 12, height: 12 }), 'Ofrecer'))))
+              : searching ? e('div', { key: 'none', className: 'cl-hint' }, 'Cuando entre una que coincida, te avisa en la tarjeta.') : null,
+            total > list.length ? e('div', { key: 'more', className: 'cl-hint' }, `y ${total - list.length} más: afiná la búsqueda para ver las mejores.`) : null,
+          ],
     );
   }
 
@@ -616,7 +642,48 @@ import './Clientes.css';
     );
   }
 
-  // A2: buscador de propiedades del CRM para «¿Qué le ofrecí?» (en vez de pegar links)
+  // ---------- Sumar una casa con el link (ficha y alta) ----------
+  // El campo está siempre a la vista: se pega el link (o un ID, o una nota) y listo.
+  const EMPTY_DRAFT = { text: '', ref: '' };
+  function offerFromDraft(draft) {
+    let text = draft.text.trim();
+    let ref = draft.ref;
+    // Si se borró lo que se había pegado, el link anclado ya no va
+    if (!text) return null;
+    if (!ref) {
+      const token = extractPropertyToken(text);
+      if (token) { text = token.label; ref = token.ref; }
+    }
+    return { text, propertyRef: ref, propertyPreview: null };
+  }
+  function OfferLinkInput({ draft, setDraft, onAdd }) {
+    const { preview, loading } = usePropertyPreview(draft.ref, !!draft.ref);
+    function onPaste(ev) {
+      const result = applyPasteToken(draft.text, ev.target.selectionStart, ev.target.selectionEnd, ev.clipboardData.getData('text'));
+      if (!result) return;
+      ev.preventDefault();
+      setDraft({ text: result.text, ref: result.ref });
+    }
+    function add() {
+      const offer = offerFromDraft(draft);
+      setDraft(EMPTY_DRAFT);
+      if (offer) onAdd(offer);
+    }
+    return e('div', { className: 'offer-link' },
+      e('div', { className: 'offer-link-row' },
+        e('input', {
+          value: draft.text, placeholder: 'Pegá el link de la casa', 'aria-label': 'Link de la casa que le ofreciste',
+          onChange: (ev) => { const text = ev.target.value; setDraft((o) => ({ text, ref: text.trim() ? o.ref : '' })); },
+          onPaste,
+          onKeyDown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add(); } if (ev.key === 'Escape') setDraft(EMPTY_DRAFT); },
+        }),
+        e('button', { type: 'button', className: 'btn primary sm', disabled: !draft.text.trim(), onClick: add }, e(I.Plus, { width: 13, height: 13 }), 'Agregar')),
+      loading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
+      preview && draft.ref ? e(PropertyPreviewCard, { preview, compact: true }) : null,
+    );
+  }
+
+  // A2: buscador de propiedades del CRM para «¿Qué le ofrecí?» (la otra opción, si no hay link a mano)
   function crmOffer(p) {
     return { text: p.name || p.title, propertyRef: String(p.id), crmId: String(p.id), propertyPreview: null, comment: '', visited: false, addedAt: new Date().toISOString() };
   }
@@ -646,70 +713,29 @@ import './Clientes.css';
   }
 
   // ---------- Lista de propiedades ofrecidas (dentro del modal de detalle) ----------
-  function OfferedListField({ value, onSave }) {
+  function OfferedListField({ value, onSave, draft, setDraft }) {
     const items = toOfferList(value);
-    const [adding, setAdding] = useState(false);
     const [pickingCrm, setPickingCrm] = useState(false);
-    const [draft, setDraft] = useState({ text: '', ref: '' });
-    const { preview: draftPreview, loading: draftLoading } = usePropertyPreview(draft.ref, adding);
 
     function updateAt(i, v) { onSave(items.map((it, idx) => (idx === i ? v : it))); }
     function removeAt(i) { onSave(items.filter((_, idx) => idx !== i)); }
-    function onDraftPaste(ev) {
-      const result = applyPasteToken(draft.text, ev.target.selectionStart, ev.target.selectionEnd, ev.clipboardData.getData('text'));
-      if (!result) return;
-      ev.preventDefault();
-      setDraft({ text: result.text, ref: result.ref });
-    }
-    function cancelDraft() { setDraft({ text: '', ref: '' }); setAdding(false); }
-    function addDraft() {
-      let text = draft.text.trim();
-      let ref = draft.ref;
-      if (!ref) {
-        const token = extractPropertyToken(text);
-        if (token) { text = token.label; ref = token.ref; }
-      }
-      if (!text && !ref) { cancelDraft(); return; }
-      setDraft({ text: '', ref: '' });
-      setAdding(false);
-      onSave([...items, { text, propertyRef: ref, propertyPreview: null }]);
-    }
 
-    const offeredIds = items.map((o) => o.crmId).filter(Boolean);
-    return e('div', { className: 'detail-chip cd-chip cd-list-chip full' },
+    return e('div', { className: 'detail-chip cd-chip cd-list-chip cl-offer-chip full' },
       e('span', { className: 'dc-ico' }, '🏠'),
       e('div', { className: 'dc-text' },
-        e('div', { className: 'dc-label' }, '¿Qué le ofrecí?'),
+        e('div', { className: 'dc-label' }, '¿Qué le ofrecí?', items.length ? ` (${items.length})` : ''),
+        e(OfferLinkInput, { draft, setDraft, onAdd: (offer) => onSave([...items, offer]) }),
         pickingCrm
           ? e(CrmPropertySearch, {
-              exclude: offeredIds,
+              exclude: items.map((o) => o.crmId).filter(Boolean),
               onCancel: () => setPickingCrm(false),
               onPick: (p) => { setPickingCrm(false); onSave([...items, crmOffer(p)]); },
             })
-          : !adding
-            ? e('div', { className: 'offer-add-row' },
-                e('button', { type: 'button', className: 'offer-add-trigger', onClick: () => setPickingCrm(true) }, e(I.Building, { width: 14, height: 14 }), 'Elegir del CRM'),
-                e('button', { type: 'button', className: 'offer-add-trigger ghost', onClick: () => setAdding(true) }, e(I.Plus, { width: 14, height: 14 }), 'Link o nota'))
-            : null,
-        adding
-          ? e('div', { className: 'offer-editor' },
-              e('input', {
-                autoFocus: true, value: draft.text, placeholder: 'Pegá un link, un ID de Tokko o escribí una nota libre',
-                onChange: (ev) => setDraft((o) => ({ ...o, text: ev.target.value })), onPaste: onDraftPaste,
-                onKeyDown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addDraft(); } if (ev.key === 'Escape') cancelDraft(); },
-              }),
-              e('div', { className: 'offer-editor-hint' }, '💡 Si pegás un link o un ID, se muestra solo el ID y podés seguir escribiendo una nota.'),
-              draftLoading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
-              draftPreview ? e(PropertyPreviewCard, { preview: draftPreview, compact: true }) : null,
-              e('div', { className: 'offer-editor-actions' },
-                e('button', { type: 'button', className: 'btn ghost sm', onClick: cancelDraft }, 'Cancelar'),
-                e('button', { type: 'button', className: 'btn primary sm', onClick: addDraft }, e(I.Check, { width: 13, height: 13 }), 'Agregar'),
-              ),
-            )
-          : null,
+          : e('button', { type: 'button', className: 'offer-crm-link', onClick: () => setPickingCrm(true) }, '¿No tenés el link? Buscala en el CRM'),
+        // La última que se sumó va primero, al lado del campo: se ve enseguida que quedó cargada
         items.length
           ? e('div', { className: 'cd-list' },
-              items.map((it, i) => e(OfferedListItem, { key: i, value: it, onChange: (v) => updateAt(i, v), onRemove: () => removeAt(i) })))
+              items.map((it, i) => e(OfferedListItem, { key: i, value: it, onChange: (v) => updateAt(i, v), onRemove: () => removeAt(i) })).reverse())
           : null,
       ),
     );
@@ -717,7 +743,14 @@ import './Clientes.css';
 
   // ---------- Modal de detalle (lectura linda + edición inline por campo) ----------
   function ClientDetail({ item, onClose, onSave, onDelete, onMatchesSeen }) {
+    const [offerDraft, setOfferDraft] = useState(EMPTY_DRAFT);
     if (!item) return null;
+    // En la ficha todo se guarda solo: si quedó un link pegado sin tocar «Agregar», se suma al cerrar
+    function close() {
+      const pending = offerFromDraft(offerDraft);
+      if (pending) onSave({ ofreci: [...toOfferList(item.ofreci), pending] });
+      onClose();
+    }
     const ag = C.agentById(item.agentId) || C.agentFallback(item.agentName);
     const accent = item.color || '#15784f';
     const emoji = item.emoji || emojiFor(item.cliente || item.id);
@@ -726,12 +759,12 @@ import './Clientes.css';
     const mail = item.email ? 'mailto:' + item.email : null;
     const { preview: clientLinkPreview, loading: clientLinkLoading } = usePropertyPreview(item.linkCliente, !!item.linkCliente);
 
-    return e('div', { className: 'modal-scrim', onMouseDown: onClose },
+    return e('div', { className: 'modal-scrim', onMouseDown: close },
       e('div', { className: 'client-detail', onMouseDown: (ev) => ev.stopPropagation() },
         e('div', { className: 'detail-top', style: { background: `linear-gradient(135deg, ${accent}, ${darken(accent, 0.35)})` } },
           e('span', { className: 'detail-deco' }),
           e('span', { className: 'cd-top-emoji' }, emoji),
-          e('button', { className: 'detail-x', onClick: onClose }, e(I.Close, { width: 18, height: 18 })),
+          e('button', { className: 'detail-x', onClick: close }, e(I.Close, { width: 18, height: 18 })),
         ),
         e('div', { className: 'detail-body' },
           e(TitleField, { value: item.cliente, onSave: (v) => onSave({ cliente: v }) }),
@@ -775,6 +808,10 @@ import './Clientes.css';
             icon: e('span', null, '🔍'), placeholder: 'Ej. depto 2 amb en el centro, hasta USD 80.000',
             onSave: (v) => onSave({ busca: v }),
           }),
+          e(OfferedListField, {
+            value: item.ofreci, onSave: (v) => onSave({ ofreci: v }),
+            draft: offerDraft, setDraft: setOfferDraft,
+          }),
           e(EditableField, {
             label: 'Link que nos mandó', value: item.linkCliente, full: true,
             icon: e(I.ExternalLink, { width: 15, height: 15 }), placeholder: 'Link de una propiedad que le interesó',
@@ -783,71 +820,29 @@ import './Clientes.css';
           clientLinkLoading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
           clientLinkPreview ? e(PropertyPreviewCard, { preview: clientLinkPreview }) : null,
           e(BudgetField, { item, onSave }),
-          e(SearchField, { value: item.busqueda, onSave }),
-          e(MatchesSection, {
-            item,
+          // X2: lo que esta misma persona consultó y lo que anotaron en el CRM
+          e(CrmSection, { item }),
+          e(SuggestionsSection, {
+            item, onSave,
             onOffer: (p) => onSave({ ofreci: [...toOfferList(item.ofreci), crmOffer(p)] }),
             onSeen: () => onMatchesSeen && onMatchesSeen(item),
           }),
-          e(OfferedListField, { value: item.ofreci, onSave: (v) => onSave({ ofreci: v }) }),
-          // X2: lo que esta misma persona consultó y lo que anotaron en el CRM
-          e(CrmSection, { item }),
         ),
         e('div', { className: 'detail-actions' },
           e('button', { className: 'btn ghost danger', onClick: () => { onDelete(item); onClose(); } }, e(I.Trash, { width: 16, height: 16 }), 'Eliminar'),
           e('div', { className: 'spacer' }),
-          e('button', { className: 'btn ghost', onClick: onClose }, 'Cerrar'),
+          e('button', { className: 'btn ghost', onClick: close }, 'Cerrar'),
         ),
       ),
     );
   }
 
   // ---------- Lista de propiedades ofrecidas (dentro del formulario de alta) ----------
-  // Mismo campo único: pegar un link/ID lo muestra como "ID …" (sin el link completo);
-  // la imagen se ve como vista previa acá mismo (el formulario también es un modal).
-  function OfferFormRows({ value, onChange }) {
-    const [adding, setAdding] = useState(false);
-    const [draft, setDraft] = useState({ text: '', ref: '' });
-    const { preview: draftPreview, loading: draftLoading } = usePropertyPreview(draft.ref, adding);
-
-    function onPaste(ev) {
-      const result = applyPasteToken(draft.text, ev.target.selectionStart, ev.target.selectionEnd, ev.clipboardData.getData('text'));
-      if (!result) return;
-      ev.preventDefault();
-      setDraft({ text: result.text, ref: result.ref });
-    }
-    function cancelDraft() { setDraft({ text: '', ref: '' }); setAdding(false); }
-    function add() {
-      let text = draft.text.trim();
-      let ref = draft.ref;
-      if (!ref) {
-        const token = extractPropertyToken(text);
-        if (token) { text = token.label; ref = token.ref; }
-      }
-      if (!text && !ref) { cancelDraft(); return; }
-      onChange([...value, { text, propertyRef: ref, propertyPreview: null }]);
-      setDraft({ text: '', ref: '' });
-      setAdding(false);
-    }
+  function OfferFormRows({ value, onChange, draft, setDraft }) {
     function removeAt(i) { onChange(value.filter((_, idx) => idx !== i)); }
 
     return e('div', { className: 'fg-offer-wrap' },
-      adding
-        ? e('div', { className: 'offer-editor' },
-            e('input', {
-              autoFocus: true, value: draft.text, placeholder: 'Pegá un link, un ID de Tokko o escribí una nota libre',
-              onChange: (ev) => setDraft((o) => ({ ...o, text: ev.target.value })), onPaste,
-              onKeyDown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add(); } if (ev.key === 'Escape') cancelDraft(); },
-            }),
-            e('div', { className: 'offer-editor-hint' }, '💡 Si pegás un link o un ID, se muestra solo el ID y podés seguir escribiendo una nota.'),
-            draftLoading ? e('span', { className: 'lp-loading' }, 'Cargando vista previa…') : null,
-            draftPreview ? e(PropertyPreviewCard, { preview: draftPreview, compact: true }) : null,
-            e('div', { className: 'offer-editor-actions' },
-              e('button', { type: 'button', className: 'btn ghost sm', onClick: cancelDraft }, 'Cancelar'),
-              e('button', { type: 'button', className: 'btn primary sm', onClick: add }, e(I.Check, { width: 13, height: 13 }), 'Agregar'),
-            ),
-          )
-        : e('button', { type: 'button', className: 'offer-add-trigger', onClick: () => setAdding(true) }, e(I.Plus, { width: 14, height: 14 }), 'Agregar propiedad ofrecida'),
+      e(OfferLinkInput, { draft, setDraft, onAdd: (offer) => onChange([...value, offer]) }),
       value.length
         ? e('div', { className: 'fg-offer-list' },
             value.map((it, i) => e('div', { className: 'fg-offer-row', key: i },
@@ -900,6 +895,7 @@ import './Clientes.css';
       // Lo que consultó queda en «¿Qué busca?»; «¿Qué le ofrecí?» arranca vacío (es lo que ofrece el asesor)
       ofreci: [],
     }));
+    const [offerDraft, setOfferDraft] = useState(EMPTY_DRAFT);
     const set = (k) => (ev) => setF((o) => ({ ...o, [k]: ev.target.value }));
     const opts = useMemo(crmOptions, []);
 
@@ -919,6 +915,8 @@ import './Clientes.css';
       const dup = findDuplicateClient(existingItems, { name: f.cliente, phone: f.telefono });
       if (dup && !window.confirm(`Ya hay un cliente cargado con ese apellido o teléfono ("${dup.cliente || 'sin nombre'}"). ¿Agregar igual?`)) return;
       const monto = f.presupuestoMonto ? Number(f.presupuestoMonto) : null;
+      // Un link pegado sin tocar «Agregar» también entra
+      const pending = offerFromDraft(offerDraft);
       onSave({
         agentId: f.agentId,
         agentName: C.agentById(f.agentId)?.name || '',
@@ -933,7 +931,7 @@ import './Clientes.css';
         presupuestoMoneda: monto ? f.presupuestoMoneda : '',
         busqueda: { operacion: f.operacion, tipos: [], zonas: f.zona ? [f.zona] : [], dormitorios: null },
         crmKey: f.crmKey,
-        ofreci: f.ofreci,
+        ofreci: pending ? [...f.ofreci, pending] : f.ofreci,
       });
     }
 
@@ -965,6 +963,11 @@ import './Clientes.css';
           ),
           e('div', { className: 'fg' }, e('label', null, '¿Qué busca?'),
             e('textarea', { value: f.busca, rows: 2, placeholder: 'Ej. depto 2 amb en el centro, hasta USD 80.000', onChange: set('busca') })),
+          e('div', { className: 'fg' }, e('label', null, '¿Qué le ofrecí?'),
+            e(OfferFormRows, {
+              value: f.ofreci, onChange: (list) => setF((o) => ({ ...o, ofreci: list })),
+              draft: offerDraft, setDraft: setOfferDraft,
+            })),
           e('div', { className: 'fg' }, e('label', null, 'Link que nos mandó'),
             e('input', { value: f.linkCliente, placeholder: 'Link de una propiedad que le interesó', onChange: set('linkCliente') })),
           e('div', { className: 'fg' }, e('label', null, 'Presupuesto (hasta)'),
@@ -976,16 +979,15 @@ import './Clientes.css';
                 onChange: (ev) => setF((o) => ({ ...o, presupuestoMonto: ev.target.value.replace(/\D/g, '') })),
               })),
             f.presupuestoMonto ? e('span', { className: 'rf-value-preview' }, formatMoney(Number(f.presupuestoMonto), f.presupuestoMoneda)) : null),
-          // A2: búsqueda guardada básica (en la ficha se afina con tipo y dormitorios)
-          e('div', { className: 'fg-row' },
-            e('div', { className: 'fg' }, e('label', null, 'Operación'),
-              e('select', { value: f.operacion, onChange: set('operacion') },
-                e('option', { value: '' }, 'Cualquiera'), OPERACIONES.map((op) => e('option', { key: op, value: op }, op)))),
-            e('div', { className: 'fg' }, e('label', null, 'Zona'),
-              e('select', { value: f.zona, onChange: set('zona') },
-                e('option', { value: '' }, 'Cualquiera'), opts.zonas.map((z) => e('option', { key: z, value: z }, z))))),
-          e('div', { className: 'fg' }, e('label', null, '¿Qué le ofrecí?'),
-            e(OfferFormRows, { value: f.ofreci, onChange: (list) => setF((o) => ({ ...o, ofreci: list })) })),
+          // A2: búsqueda guardada básica, cerrada: es para quien quiera sugerencias (se afina en la ficha)
+          e(OptionalFold, { title: 'Sugerencias del CRM', note: [f.operacion, f.zona].filter(Boolean).join(' · ') || null },
+            e('div', { className: 'fg-row' },
+              e('div', { className: 'fg' }, e('label', null, 'Operación'),
+                e('select', { value: f.operacion, onChange: set('operacion') },
+                  e('option', { value: '' }, 'Cualquiera'), OPERACIONES.map((op) => e('option', { key: op, value: op }, op)))),
+              e('div', { className: 'fg' }, e('label', null, 'Zona'),
+                e('select', { value: f.zona, onChange: set('zona') },
+                  e('option', { value: '' }, 'Cualquiera'), opts.zonas.map((z) => e('option', { key: z, value: z }, z)))))),
         ),
         e('div', { className: 'form-actions' },
           e('button', { className: 'btn ghost', onClick: onClose }, 'Cancelar'),

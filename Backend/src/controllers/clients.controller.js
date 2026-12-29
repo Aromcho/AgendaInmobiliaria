@@ -119,7 +119,8 @@ export async function updateClient(req, res, next) {
     }
     let client = await Client.findByIdAndUpdate(req.params.id, update, { new: true });
     if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (update.busqueda !== undefined) client = await markCurrentMatchesSeen(client);
+    // Al cambiar la búsqueda o volver a mostrar las sugerencias, lo de hoy no cuenta como nuevo
+    if (update.busqueda !== undefined || update.sinCoincidencias === false) client = await markCurrentMatchesSeen(client);
     const [out] = await enrich([client]);
     return res.json(out);
   } catch (error) {
