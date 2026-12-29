@@ -111,6 +111,8 @@
 .client-detail{width:540px;max-width:100%;max-height:90vh;background:var(--surface);border-radius:20px;overflow:hidden;
   box-shadow:var(--shadow-lg);display:flex;flex-direction:column;animation:modal-pop .32s cubic-bezier(.22,1.1,.36,1);}
 .client-detail .detail-body{overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+/* La foto y el precio de la casa que mandó el cliente: sin esto, en una ficha larga se aplastaba hasta ser una línea */
+.client-detail .detail-body>.link-preview{flex-shrink:0;}
 
 .cd-contact-row{display:flex;gap:9px;}
 
